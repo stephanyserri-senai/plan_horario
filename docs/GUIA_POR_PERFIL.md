@@ -33,7 +33,10 @@ Cada perfil abre numa página inicial própria.
 - **Carga teórica × prática**: cadastro da UC (“Presencial teórica” / “Presencial prática”) ou planilha de cursos
   (colunas “Carga horária teórica (h)” e “Carga horária prática (h)”). Teórica + prática = presencial.
 - **Tipo de oferta NEM**: SESI Novo Ensino Médio, itinerário V (formação técnica e profissional) — conta como técnico.
-- **Calendário da turma**: Turmas → Acompanhamento das turmas → escolher a turma → clicar no dia.
+- **Calendário escolar da unidade**: Cadastros → Calendário escolar → enviar a planilha (F-OP-037), um arquivo por turno
+  (diurno e noturno). A prévia confere os dias letivos de cada mês com o “N dias” da planilha antes de gravar.
+- **Calendário da turma**: Turmas → Acompanhamento das turmas → escolher a turma → clicar no dia. No topo: *Segue a escola*
+  (calendário da unidade no turno da turma) ou *Próprio da turma* (importar a planilha só para ela).
 
 ## Usabilidade — o que foi ajustado
 

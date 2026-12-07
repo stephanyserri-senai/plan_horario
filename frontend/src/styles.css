@@ -1394,3 +1394,15 @@ span.at-ent { display: inline-block; width: auto; }
 .ag-t-letivo { background: var(--superficie); } .ag-t-nao { background: #eceff3; color: #6b7380; }
 .ag-t-sem { background: #f6d5d5; } .ag-t-extra { background: #d4efdf; } .ag-t-conselho { background: #e3dcf5; } .ag-t-acao { background: #fdebd0; }
 .at-lista li { padding: 3px 0; font-size: .88rem; }
+
+/* calendário escolar (planilha F-OP-037) */
+.cal-imp .linha-campos { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.cal-imp .linha-campos .campo { min-width: 200px; flex: 1; }
+.cal-previa { margin-top: 12px; display: grid; gap: 8px; }
+.cal-meses { width: auto; overflow-x: auto; display: block; }
+.cal-meses td.ok { color: var(--ok); font-weight: 600; } .cal-meses td.falha { color: var(--erro); font-weight: 600; background: var(--erro-bg); }
+.cal-previa .acoes { display: flex; gap: 8px; }
+.at-calinfo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; margin: 8px 0; border-radius: 8px; background: var(--info-bg); }
+.at-calinfo .seg { display: inline-flex; border: 1px solid var(--borda); border-radius: 8px; overflow: hidden; }
+.at-calinfo .seg button { border: 0; padding: 4px 10px; background: var(--superficie); color: var(--texto); cursor: pointer; }
+.at-calinfo .seg button.on { background: var(--info); color: #fff; }

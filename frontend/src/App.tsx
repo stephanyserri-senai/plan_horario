@@ -30,6 +30,7 @@ import Substituicoes from "./pages/Substituicoes";
 import Impressoes from "./components/Impressoes";
 import EntradaTurmas from "./pages/EntradaTurmas";
 import AcompanhamentoTurmas from "./pages/AcompanhamentoTurmas";
+import CalendarioEscolar from "./pages/CalendarioEscolar";
 import Diarias from "./components/Diarias";
 import Agendamentos from "./components/AgendaAmbientes";
 import Usuarios from "./pages/Usuarios";
@@ -69,7 +70,8 @@ const MENU: { grupo: string; itens: Item[] }[] = [
     { para: "/cadastros/cursos", rotulo: "Cursos, matrizes e UCs", icone: "🎓", acao: "cadastros.ler" },
     { para: "/cadastros/ambientes", rotulo: "Salas e laboratórios", icone: "🏫", acao: "cadastros.ler" },
     { para: "/cadastros/recursos", rotulo: "Recursos e equipamentos", icone: "🔧", acao: "cadastros.ler" },
-    { para: "/cadastros/unidades", rotulo: "Unidades, áreas e calendário", icone: "🏢", acao: "cadastros.ler" },
+    { para: "/cadastros/unidades", rotulo: "Unidades e áreas", icone: "🏢", acao: "cadastros.ler" },
+    { para: "/calendario-escolar", rotulo: "Calendário escolar", icone: "📆", acao: "cadastros.ler" },
     { para: "/cadastros/turnos", rotulo: "Turnos e horários", icone: "🕘", acao: "cadastros.ler" },
     { para: "/importacao", rotulo: "Importar e exportar", icone: "⇅", acao: "importacao.executar|exportacao.executar" },
   ] },
@@ -251,6 +253,7 @@ export default function App() {
             <Route path="/" element={INICIO_POR_PERFIL[usuario.perfil] ? <Navigate to={INICIO_POR_PERFIL[usuario.perfil]} replace /> : <Inicio />} />
             <Route path="/entradas" element={<EntradaTurmas />} />
             <Route path="/turmas-acompanhamento" element={<AcompanhamentoTurmas />} />
+            <Route path="/calendario-escolar" element={<CalendarioEscolar />} />
             <Route path="/indicadores" element={<Navigate to="/acompanhamento" replace />} />
             <Route path="/acompanhamento" element={<Acompanhamento />} />
             <Route path="/consultas" element={<Consultas />} />

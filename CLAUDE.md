@@ -102,6 +102,12 @@ UC transversal/técnica, substituição, solicitações, quadro 5:4...) estão e
 - Calendário/ações da turma (regra CALENDARIO_TURMA): `services/agenda_turma.py`, tabela `agenda_turma`, página `/turmas-acompanhamento`;
   `suspende_aula` vira Bloqueio da turma (motivo "[agenda da turma #id]"); `aula_extra` torna o dia letivo (`Calendarios.aulas_extras`).
   Perfil `orientador` (permissão `turmas.acompanhar`, também controla EPIs das turmas).
+- Calendário escolar (regra CALENDARIO_ESCOLAR): planilha F-OP-037 da unidade importada em `/calendario-escolar`
+  (`services/calendario_planilha.py`: `ler` confere os dias letivos de cada mês com o "N dias" da planilha; `importar` com prévia e
+  `confirmar`; `POST /api/calendarios/importar`), um calendário por turno (`calendarios.periodo` diurno/noturno; vazio = todos).
+  Siglas em `calendario_excecoes.codigo`; tipos `sem_aula` e `evento`. A turma segue a escola (`turmas.calendario_modo` "escola":
+  `Calendarios.calendario_da_turma` escolhe o da unidade no turno dela que cobre a data) ou usa o próprio ("proprio" + `calendario_id`;
+  planilha da turma grava `calendarios.turma_id`); troca em `PUT /api/turmas/{id}/calendario-modo` (Acompanhamento das turmas).
 - Gerador: UC de maior carga presencial primeiro (critério `maior_carga`, `AtividadeS.carga_rel`); hora-relógio por curso
   (`cursos.contagem_aula`, `regras_aula.regras_da_turma`/`regras_do_curso`); teórica × prática (`ch_teorica`/`ch_pratica`,
   `carga_uc.partes_presenciais`, `alocacoes.parte`, prática no laboratório da UC e teórica em sala comum; tipo de oferta NEM = SESI).

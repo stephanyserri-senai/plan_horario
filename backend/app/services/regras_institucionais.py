@@ -121,6 +121,13 @@ def catalogo() -> list[dict]:
           "dia ou no horário; o gerador e a validação não põem aula), aula extra (torna o dia letivo para a turma, ex.: reposição) "
           "e as ações da orientação — conselho de classe, reunião de pais, avaliação, visita técnica, entrega de EPI, evento — "
           "com situação (planejada, realizada, cancelada) e encaminhamentos.", ["acompanhamento das turmas", "gerador", "validação"])
+    regra("CALENDARIO_ESCOLAR", "Turmas e dias", "obrigatoria", "Calendário escolar da unidade (planilha F-OP-037)",
+          "O calendário da unidade é importado da planilha do calendário escolar, um por turno: diurno (M, V, sábado, PFP) e noturno (N). "
+          "Dia com data em seg–sex é letivo; siglas com * na legenda não têm aula (FN/FE/FM feriado, Re/Fer recesso, C, CC, CT, JP, MSEP, CA, RP), "
+          "RF e PPE também não têm aula regular; ITS, EP, ER, DUC, CTM e INT são dias letivos marcados; SL torna o sábado letivo. "
+          "A prévia confere os dias letivos de cada mês com o “N dias” da planilha; reimportar substitui as marcações do mesmo calendário. "
+          "A turma SEGUE A ESCOLA (calendário da unidade no turno dela) ou tem calendário PRÓPRIO (planilha importada só para ela).",
+          ["importação do calendário", "calendário da turma", "gerador", "validação"])
     regra("TURMA_PUBLICO", "Turmas e dias", "obrigatoria", "Público da turma (desenho curricular)",
           "Cada público — SEDU, pagante, aprendizagem, AIT… — tem o seu desenho curricular, mesmo no mesmo curso (mesma sigla). Ao "
           "cadastrar ou importar uma turma de curso com versões para mais de um público (e sem versão para todos), é obrigatório escolher o público; a turma "

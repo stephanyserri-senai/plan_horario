@@ -120,19 +120,23 @@ class Calendario(TimestampMixin, Base):
     data_fim: Mapped[date] = mapped_column(Date)
     dias_letivos: Mapped[list[int]] = mapped_column(ARRAY(Integer), default=lambda: [0, 1, 2, 3, 4, 5])  # sábado: só turmas do turno de sábado
     ativo: Mapped[bool] = mapped_column(Boolean, default=True)
+    periodo: Mapped[str | None] = mapped_column(String(10))  # diurno | noturno | vazio = todos os turnos
+    turma_id: Mapped[int | None] = mapped_column(ForeignKey("turmas.id", use_alter=True, name="calendarios_turma_id_fkey"), index=True)  # calendário próprio de uma turma
+    origem: Mapped[str | None] = mapped_column(String(200))  # arquivo importado
 
 
 class CalendarioExcecao(TimestampMixin, Base):
     """Feriados, recessos, dias letivos extras e horários especiais."""
     __tablename__ = "calendario_excecoes"
     __table_args__ = (
-        CheckConstraint("tipo in ('feriado','recesso','dia_letivo_extra','horario_especial')"),
+        CheckConstraint("tipo in ('feriado','recesso','dia_letivo_extra','horario_especial','sem_aula','evento')"),
         UniqueConstraint("calendario_id", "data", "tipo"),
     )
     id: Mapped[int] = mapped_column(primary_key=True)
     calendario_id: Mapped[int] = mapped_column(ForeignKey("calendarios.id"), index=True)
     data: Mapped[date] = mapped_column(Date, index=True)
     tipo: Mapped[str] = mapped_column(String(30))
+    codigo: Mapped[str | None] = mapped_column(String(10))  # sigla da planilha do calendário (FN, Re, CC, ITS...)
     descricao: Mapped[str | None] = mapped_column(String(300))
     hora_inicio: Mapped[time | None] = mapped_column(Time)
     hora_fim: Mapped[time | None] = mapped_column(Time)
@@ -368,6 +372,7 @@ class Turma(TimestampMixin, Base):
     unidade_id: Mapped[int] = mapped_column(ForeignKey("unidades.id"), index=True)
     area_id: Mapped[int | None] = mapped_column(ForeignKey("areas.id"), index=True)
     calendario_id: Mapped[int | None] = mapped_column(ForeignKey("calendarios.id"))
+    calendario_modo: Mapped[str] = mapped_column(String(10), default="escola", server_default="escola")  # escola | proprio
     turno_id: Mapped[int | None] = mapped_column(ForeignKey("turnos.id"))
     qtd_alunos: Mapped[int] = mapped_column(Integer, default=0)
     capacidade_prevista: Mapped[int | None] = mapped_column(Integer)

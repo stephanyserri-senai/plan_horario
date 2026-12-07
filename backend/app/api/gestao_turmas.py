@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Body, Depends, File, Form, UploadFile
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import Contexto, get_contexto
-from app.core.errors import NaoEncontrado
+from app.core.errors import EntradaInvalida, NaoEncontrado
 from app.models import AgendaTurma, Turma
 
 router = APIRouter(prefix="/api")
@@ -66,8 +67,57 @@ def calendario_turma(tid: int, mes: str | None = None, cenario_id: int | None = 
                      db: Session = Depends(get_db)):
     from app.services import agenda_turma
     ctx.exigir_algum("cadastros.ler", "turmas.acompanhar")
+    t = _turma(db, ctx, tid)
+    from app.services.calendario_planilha import resumo_da_turma
+    return {**agenda_turma.calendario(db, tid, mes, cenario_id), "calendario": resumo_da_turma(db, t)}
+
+
+@router.put("/turmas/{tid}/calendario-modo")
+def modo_calendario_turma(tid: int, d: dict = Body(...), ctx: Contexto = Depends(get_contexto), db: Session = Depends(get_db)):
+    """A turma segue o calendário da escola (turno dela) ou usa um calendário próprio."""
+    from app.services import calendario_planilha
+    ctx.exigir_algum("turmas.acompanhar", "cadastros.editar")
     _turma(db, ctx, tid)
-    return agenda_turma.calendario(db, tid, mes, cenario_id)
+    t = calendario_planilha.definir_modo(db, ctx, tid, d.get("modo"), d.get("calendario_id"))
+    db.commit()
+    return calendario_planilha.resumo_da_turma(db, t)
+
+
+@router.post("/calendarios/importar")
+async def importar_calendario(arquivo: UploadFile = File(...), unidade_id: int | None = Form(None), periodo: str | None = Form(None),
+                              turma_id: int | None = Form(None), confirmar: bool = Form(False), nome: str | None = Form(None),
+                              ctx: Contexto = Depends(get_contexto), db: Session = Depends(get_db)):
+    """Calendário escolar pela planilha (F-OP-037): prévia e, com confirmar, gravação — da unidade (por turno) ou de uma turma."""
+    from app.services import calendario_planilha
+    if turma_id:
+        ctx.exigir_algum("turmas.acompanhar", "cadastros.editar")
+    else:
+        ctx.exigir("cadastros.editar")
+    conteudo = await arquivo.read()
+    if len(conteudo) > 10 * 1024 * 1024:
+        raise EntradaInvalida("Arquivo grande demais (até 10 MB).")
+    r = calendario_planilha.importar(db, ctx, conteudo, arquivo.filename, unidade_id, periodo, turma_id, confirmar, nome)
+    if r["gravado"]:
+        db.commit()
+    else:
+        db.rollback()
+    return r
+
+
+@router.get("/calendarios/escola")
+def calendarios_escola(ctx: Contexto = Depends(get_contexto), db: Session = Depends(get_db)):
+    """Calendários das unidades (por turno) com o total de dias letivos e de marcações."""
+    from sqlalchemy import func
+    from app.models import Calendario, CalendarioExcecao, Unidade
+    ctx.exigir_algum("cadastros.ler", "turmas.acompanhar")
+    q = select(Calendario).where(Calendario.ativo.is_(True), Calendario.turma_id.is_(None)).order_by(Calendario.data_inicio.desc())
+    if ctx.unidades is not None:
+        q = q.where(Calendario.unidade_id.in_(ctx.unidades))
+    marc = dict(db.execute(select(CalendarioExcecao.calendario_id, func.count()).group_by(CalendarioExcecao.calendario_id)).all())
+    un = {u.id: u.nome for u in db.scalars(select(Unidade))}
+    return [{"id": c.id, "nome": c.nome, "unidade_id": c.unidade_id, "unidade": un.get(c.unidade_id), "periodo": c.periodo,
+             "data_inicio": c.data_inicio.isoformat(), "data_fim": c.data_fim.isoformat(), "origem": c.origem, "marcacoes": marc.get(c.id, 0)}
+            for c in db.scalars(q)]
 
 
 @router.post("/turmas/{tid}/agenda")

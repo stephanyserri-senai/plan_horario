@@ -458,16 +458,22 @@ def _derivar(db: Session, ent: str, dados: dict, obj=None) -> dict:
         if obj is None and vazio("codigo") and vazio("_numero"):
             raise EntradaInvalida("Informe o número da turma (o código é montado com a sigla do curso e o tipo de oferta).")
         un = d.get("unidade_id") or (obj.unidade_id if obj else None)
-        if un and obj is None and (vazio("data_inicio") or vazio("data_fim") or vazio("calendario_id")):
+        modo = d.get("calendario_modo") or (obj.calendario_modo if obj else None) or "escola"
+        if modo not in ("escola", "proprio"):
+            raise EntradaInvalida("Calendário da turma: 'escola' (segue a unidade) ou 'proprio'.")
+        cal_id = d.get("calendario_id") if "calendario_id" in d else (obj.calendario_id if obj else None)
+        if modo == "proprio" and not cal_id:
+            raise EntradaInvalida("Calendário próprio: escolha o calendário da turma ou importe a planilha dele no calendário da turma.")
+        if un and obj is None and (vazio("data_inicio") or vazio("data_fim")):
+            # datas padrão: o calendário da escola no turno da turma (diurno/noturno)
             from datetime import date as _date
-            cals = db.scalars(select(Calendario).where(Calendario.unidade_id == int(un), Calendario.ativo.is_(True))
-                              .order_by(Calendario.data_inicio)).all()
+            from app.models import Turno
+            from app.services.calendario import calendario_unidade, periodo_do_turno
+            tu = db.get(Turno, int(d["turno_id"])) if not vazio("turno_id") else None
             ini = _date.fromisoformat(str(d["data_inicio"])[:10]) if not vazio("data_inicio") else None
-            cal = next((c for c in cals if ini and c.data_inicio <= ini <= c.data_fim), None) or \
-                next((c for c in cals if c.data_fim >= _date.today()), cals[-1] if cals else None)
+            cal = db.get(Calendario, int(cal_id)) if (modo == "proprio" and cal_id) else \
+                calendario_unidade(db, int(un), periodo_do_turno(tu.codigo if tu else None), ini or _date.today())
             if cal:
-                if vazio("calendario_id"):
-                    d["calendario_id"] = cal.id
                 if vazio("data_inicio"):
                     d["data_inicio"] = cal.data_inicio.isoformat()
                 if vazio("data_fim"):

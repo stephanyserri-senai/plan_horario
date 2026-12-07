@@ -124,7 +124,7 @@ def grade(db: Session, inicio: date, fim: date, unidade_id: int, area_id: int | 
             if b.id not in bloq_de_agd:
                 bloqs[b.alvo_id].append(b)
     # feriados e recessos dos calendários da unidade
-    cal_ids = [c.id for c in db.scalars(select(Calendario).where(Calendario.unidade_id == unidade_id))]
+    cal_ids = [c.id for c in db.scalars(select(Calendario).where(Calendario.unidade_id == unidade_id, Calendario.turma_id.is_(None)))]
     feriados = {e.data: e.descricao or e.tipo for e in db.scalars(select(CalendarioExcecao).where(
         CalendarioExcecao.calendario_id.in_(cal_ids), CalendarioExcecao.tipo.in_(["feriado", "recesso"]),
         CalendarioExcecao.data >= inicio, CalendarioExcecao.data <= fim))} if cal_ids else {}

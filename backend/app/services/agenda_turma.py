@@ -142,12 +142,12 @@ def calendario(db: Session, turma_id: int, mes: str | None = None, cenario_id: i
             x["aulas"] += 1
             x["minutos"] += a.minutos_aula
     cal = Calendarios(db)
-    calendario_t = cal.calendario_da_turma(turma)
+    calendario_t = cal.calendario_da_turma(turma, ini)
     excecoes = {}
     if calendario_t:
         for e in db.scalars(select(CalendarioExcecao).where(CalendarioExcecao.calendario_id == calendario_t.id, CalendarioExcecao.ativo.is_(True),
                                                             CalendarioExcecao.data >= ini, CalendarioExcecao.data <= fim)):
-            excecoes.setdefault(e.data.isoformat(), []).append({"tipo": e.tipo, "descricao": e.descricao})
+            excecoes.setdefault(e.data.isoformat(), []).append({"tipo": e.tipo, "codigo": e.codigo, "descricao": e.descricao})
     dias = []
     d = ini
     while d <= fim:

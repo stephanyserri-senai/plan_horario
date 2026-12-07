@@ -4,6 +4,7 @@ import { api, dataBR } from "../api";
 import { Abas, Badge, Campo, Modal, Pagina, useCarregar } from "../components/ui";
 import { useApp } from "../contexto";
 import { useOpcoes } from "../hooks";
+import { ImportarCalendario } from "./CalendarioEscolar";
 
 const COR: Record<string, string> = { sem_aula: "ag-t-sem", aula_extra: "ag-t-extra", conselho_classe: "ag-t-conselho", reuniao_pais: "ag-t-acao",
   avaliacao: "ag-t-acao", visita_tecnica: "ag-t-acao", entrega_epi: "ag-t-acao", evento: "ag-t-acao", outro: "ag-t-acao" };
@@ -76,6 +77,7 @@ function CalendarioTurma() {
           </div>
           <div className="at-legenda"><span className="ag-t-letivo">dia letivo</span><span className="ag-t-nao">sem aula</span><span className="ag-t-extra">aula extra</span>
             <span className="ag-t-conselho">conselho de classe</span><span className="ag-t-acao">ação/evento</span></div>
+          <CalendarioDaTurma info={d.calendario} turmaId={turmaId} editavel={editavel} recarregar={r.recarregar} />
           <table className="at-grade"><thead><tr>{SEM.map((s) => <th key={s}>{s}</th>)}</tr></thead>
             <tbody>{semanas.map((sem, i) => <tr key={i}>{sem.map((x, j) => {
               if (!x) return <td key={j} className="vazio" />;
@@ -85,7 +87,7 @@ function CalendarioTurma() {
                 <span className="at-dia">{Number(x.data.slice(8))}</span>
                 {x.aulas > 0 && <small className="at-aulas">{x.aulas} aula(s)</small>}
                 {x.ead && <small className="mudo">EAD</small>}
-                {x.excecoes.map((e: any, k: number) => <small key={k} className="at-exc">{e.tipo}: {e.descricao}</small>)}
+                {x.excecoes.map((e: any, k: number) => <small key={k} className="at-exc" title={e.tipo}>{e.codigo ? `${e.codigo} · ` : ""}{e.descricao || e.tipo}</small>)}
                 {es.map((e: any) => <button key={e.id} className={`at-ent ${COR[e.tipo]} st-${e.status}`} onClick={(ev) => { ev.stopPropagation(); setNovo(e); }}>
                   {e.titulo}{e.hora_inicio ? ` ${e.hora_inicio}` : ""}</button>)}
               </td>;
@@ -153,6 +155,32 @@ function AcoesTurmas() {
             <td><Badge tipo={i.status === "realizada" ? "ok" : i.status === "cancelada" ? "neutro" : i.data < hoje ? "alerta" : "info"}>{i.status_rotulo}</Badge></td>
             <td><small>{i.encaminhamentos || "—"}</small></td></tr>))}</tbody></table></div>
       {r.dados && !itens.length && <p className="mudo">Nenhuma ação registrada ainda. Abra o calendário de uma turma e use “+ Entrada”.</p>}
+    </div>
+  );
+}
+
+/** Qual calendário a turma segue: o da escola (unidade, no turno da turma) ou um próprio (planilha importada só para ela). */
+function CalendarioDaTurma({ info, turmaId, editavel, recarregar }: { info: any; turmaId: any; editavel: boolean; recarregar: () => void }) {
+  const { aviso } = useApp();
+  const [importar, setImportar] = useState(false);
+  if (!info) return null;
+  const mudar = async (modo: string) => {
+    if (modo === info.modo) return;
+    if (modo === "proprio" && !info.proprio) { setImportar(true); return; }
+    try { await api.put(`/api/turmas/${turmaId}/calendario-modo`, { modo }); aviso(modo === "escola" ? "A turma segue o calendário da escola." : "A turma usa o calendário próprio."); recarregar(); }
+    catch (e: any) { aviso(e.message, "erro"); }
+  };
+  return (
+    <div className="at-calinfo">
+      <span>📆 Calendário:</span>
+      <span className="seg"><button className={info.modo === "escola" ? "on" : ""} disabled={!editavel} onClick={() => mudar("escola")}>Segue a escola ({info.periodo})</button>
+        <button className={info.modo === "proprio" ? "on" : ""} disabled={!editavel} onClick={() => mudar("proprio")}>Próprio da turma</button></span>
+      <small>{info.vigente ? <>{info.vigente.nome} · {dataBR(info.vigente.data_inicio)} a {dataBR(info.vigente.data_fim)}</> : <span className="alerta-txt">nenhum calendário cadastrado para a unidade neste turno</span>}</small>
+      {editavel && <button className="btn btn-pequeno" onClick={() => setImportar(true)}>⇪ Importar planilha da turma</button>}
+      <Modal titulo="Calendário próprio da turma (planilha)" aberto={importar} fechar={() => setImportar(false)} largo>
+        <p className="mudo">Use quando a turma não segue o calendário da escola. Ao gravar, a turma passa a usar este calendário (dá para voltar a seguir a escola depois).</p>
+        <ImportarCalendario turmaId={turmaId} aoGravar={() => { setImportar(false); recarregar(); }} />
+      </Modal>
     </div>
   );
 }
