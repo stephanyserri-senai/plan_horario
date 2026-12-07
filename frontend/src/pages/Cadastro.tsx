@@ -453,20 +453,15 @@ function FiltroRef({ c, valor, mudar }: { c: CampoMeta; valor: string; mudar: (v
 const ROTULO_ABA: Record<string, string> = { disponibilidade_instrutores: "Disponibilidade e termos de horas", observacoes: "💬 Observações dos instrutores", estrutura: "🧭 Navegar por área", epis: "🦺 EPIs das turmas", cursos: "Lista de cursos",
   matrizes: "Versões e UCs", ucs: "Lista de UCs" };
 
-/** Explica o portal do instrutor e, no login pelo Supabase, convida todos os instrutores com e-mail de uma vez. */
+/** Explica o portal do instrutor e leva aos acessos em lote (Usuários → Acessos da equipe). */
 function AcessosPortal() {
-  const { pode, auth, aviso } = useApp();
-  const [r, setR] = useState<any>(null);
+  const { pode } = useApp();
   if (!pode("usuarios.gerenciar")) return null;
   return (
     <div className="importar-rapido">
       <div><b>Portal do instrutor</b><br /><small className="mudo">Cada instrutor pode entrar com o próprio login para atualizar áreas, UCs, disponibilidade e certificações,
-        ver as turmas e horários dele e enviar observações. Use “Acesso ao portal” na linha do instrutor.</small>
-        {r && <><br /><small>{r.criados.length} convite(s) enviado(s){r.falhas.length ? ` · ${r.falhas.length} sem convite: ${r.falhas.map((f: any) => `${f.instrutor} (${f.motivo})`).join("; ")}` : ""}</small></>}</div>
-      {auth?.modo === "supabase" && <button className="btn btn-primario" onClick={async () => {
-        if (!confirm("Enviar convite por e-mail a todos os instrutores ativos com e-mail e ainda sem acesso?")) return;
-        try { setR(await api.post("/api/instrutores/acessos-em-lote")); } catch (e: any) { aviso(e.message, "erro"); }
-      }}>Convidar todos com e-mail</button>}
+        ver as turmas e horários dele e enviar observações. Use “Acesso ao portal” na linha do instrutor, ou crie o de todos de uma vez.</small></div>
+      <Link className="btn btn-primario" to="/usuarios?aba=equipe">Criar o login de todos</Link>
     </div>
   );
 }

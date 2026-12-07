@@ -32,6 +32,9 @@ def test_portal_do_instrutor_ponta_a_ponta(db, mundo):
     assert c.get(f"/api/cadastros/instrutores/{inst.id}", headers=adm).json()["_acesso_portal"]["email"] == "prof@teste"
 
     h = _login(c, "prof@teste", "senha-prof-123")
+    # senha inicial dada pela supervisão: troca obrigatória no primeiro acesso
+    assert c.get("/api/portal/eu", headers=h).status_code == 403
+    assert c.post("/api/auth/senha", json={"senha_atual": "senha-prof-123", "nova_senha": "senha-prof-456"}, headers=h).status_code == 200
     me = c.get("/api/auth/me", headers=h).json()
     assert me["perfil"] == "instrutor" and me["acoes"] == ["portal.instrutor"] and me["instrutor_id"] == inst.id
     # só o portal: nada de cadastros, grade ou semestres de outros

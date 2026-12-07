@@ -113,6 +113,63 @@ def criar(dados: dict = Body(...), ctx: Contexto = Depends(requer("usuarios.gere
     return res
 
 
+def _perfil_informado(texto: str) -> str | None:
+    """Aceita o código (coordenador) ou o rótulo (Supervisão, Analista administrativo...)."""
+    t = " ".join(str(texto or "").strip().lower().split())
+    if t in PERFIS:
+        return t
+    extra = {"supervisao": "coordenador", "supervisão": "coordenador", "supervisor": "coordenador", "supervisora": "coordenador",
+             "analista": "analista_adm", "analista administrativo": "analista_adm", "orientação": "orientador",
+             "orientacao": "orientador", "orientadora": "orientador", "admin": "administrador"}
+    if t in extra:
+        return extra[t]
+    for p, r in ROTULOS_PERFIL.items():
+        if t and r.lower().split(" (")[0] == t:
+            return p
+    return None
+
+
+@router.post("/usuarios/lote")
+def criar_lote(dados: dict = Body(...), ctx: Contexto = Depends(requer("usuarios.gerenciar")), db: Session = Depends(get_db)):
+    """Vários usuários da equipe (supervisão, planejamento, administrativo, orientação...) de uma vez.
+    Linhas {nome, email, perfil}; login local: senha inicial comum, trocada por cada um no primeiro acesso.
+    Instrutores têm o próprio lote (ligado ao cadastro do instrutor). Quem já tem login é pulado."""
+    supabase = get_settings().auth_modo == "supabase"
+    senha = str(dados.get("senha") or "")
+    if not supabase and len(senha) < 8:
+        raise EntradaInvalida("Defina a senha inicial (ao menos 8 caracteres). Cada pessoa cria a dela no primeiro acesso.")
+    hash_inicial = "!supabase" if supabase else hash_senha(senha)
+    existentes = {e.lower() for e in db.scalars(select(Usuario.email))}
+    criados, falhas, pulados = [], [], []
+    for n, linha in enumerate(dados.get("linhas") or [], start=1):
+        nome = " ".join(str(linha.get("nome") or "").split())
+        email = str(linha.get("email") or "").strip().lower()
+        perfil = _perfil_informado(linha.get("perfil"))
+        rotulo = nome or email or f"linha {n}"
+        if not nome or "@" not in email:
+            falhas.append({"linha": n, "nome": rotulo, "motivo": "informe nome e e-mail"}); continue
+        if perfil is None:
+            falhas.append({"linha": n, "nome": rotulo, "motivo": f"perfil desconhecido: {linha.get('perfil') or '(vazio)'}"}); continue
+        if perfil == "instrutor":
+            falhas.append({"linha": n, "nome": rotulo, "motivo": "instrutor: use “Acessos dos instrutores” (fica ligado ao cadastro)"}); continue
+        if email in existentes:
+            pulados.append({"linha": n, "nome": rotulo, "email": email}); continue
+        u = Usuario(nome=nome, email=email, senha_hash=hash_inicial, perfil=perfil, ativo=True,
+                    acesso_global=bool(dados.get("acesso_global", True)), trocar_senha=not supabase)
+        db.add(u)
+        db.flush()
+        _salvar_escopos(db, u.id, dados.get("escopos", []) if not u.acesso_global else [])
+        existentes.add(email)
+        auditoria.registrar(db, ctx, "usuario.criar", "usuarios", u.id, depois=auditoria.snapshot(u))
+        item = {"linha": n, "nome": nome, "email": email, "perfil": perfil}
+        if supabase:
+            from app.core.supabase_auth import convidar_usuario
+            item["convite"] = convidar_usuario(email)
+        criados.append(item)
+    db.commit()
+    return {"criados": criados, "pulados": pulados, "falhas": falhas}
+
+
 def _instrutor_do_usuario(db, dados: dict, email: str) -> int | None:
     """Perfil instrutor: liga ao cadastro do instrutor (informado ou com o mesmo e-mail)."""
     if dados.get("perfil") != "instrutor":

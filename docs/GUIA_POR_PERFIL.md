@@ -6,7 +6,7 @@ Cada perfil abre numa página inicial própria.
 
 | Perfil | Abre em | O que faz no dia a dia |
 |---|---|---|
-| **Administrador** | Início (painel do semestre) | Tudo; usuários e permissões, configurações, auditoria. |
+| **Administrador** | Início (painel do semestre) | Tudo; usuários e permissões (aba “Acessos da equipe”: login de todos os instrutores e da equipe de uma vez), configurações, auditoria. |
 | **Supervisão** (`coordenador`) | Início | Planejamento completo + aprova solicitações, impressões e diárias; confirma entradas de turma; acompanha turmas. |
 | **Planejador** | Início | Cadastros, geração da grade, semestres e aprovação, simulação, importação/exportação; acompanha turmas. |
 | **Analista administrativo** (`analista_adm`) | Entrada de turmas | Conduz o workflow de entrada: registra a demanda, aloca curso/versão, unidade, turno, alunos e datas e confirma a turma. Só consulta o resto. |

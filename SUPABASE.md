@@ -142,6 +142,16 @@ No primeiro login, a plataforma vincula o usuário do Supabase ao cadastro (`usu
 
 ## 6. Autenticação (Supabase Auth)
 
+> **Onde ficam os logins.** Com `PLAN_AUTH_MODO=local` (login próprio, bcrypt + JWT), os usuários ficam na tabela
+> `public.usuarios` (Table Editor), **não** em *Authentication → Users*. Nesse modo a tela do Supabase Auth fica vazia, e isso é o esperado.
+> Para dar login a toda a equipe use **Usuários e permissões → Acessos da equipe**:
+> * todos os instrutores ativos de uma vez, ligados ao cadastro;
+> * os demais perfis por lista (`nome; e-mail; perfil`);
+> * uma senha inicial comum, guardada só como hash, que cada pessoa troca no primeiro acesso.
+>
+> No modo `supabase` a mesma tela envia os convites.
+
+
 Configure `PLAN_AUTH_MODO=supabase` (Vercel e worker).
 
 1. **Authentication → Providers → Email:** habilite. Desative **Allow new users to sign up**, porque o acesso é concedido por convite. Usuários que se cadastrarem sozinhos não teriam permissão na plataforma, mas é melhor bloquear.

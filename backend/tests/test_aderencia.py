@@ -174,6 +174,7 @@ def test_portal_indice_pdi_e_formacao_registrada_pelo_instrutor(db, mundo):
     cid = m.curso.id
     assert c.post(f"/api/instrutores/{m.i1.id}/pdi", json={"curso_id": cid, "uc_codigo": "C", "tipo": "uc", "prazo": "2027-03-31"}, headers=adm).json()["incluidos"] == 1
     h = {"Authorization": "Bearer " + c.post("/api/auth/login", json={"email": "i1@teste", "senha": "senha-i1-123"}).json()["token"]}
+    assert c.post("/api/auth/senha", json={"senha_atual": "senha-i1-123", "nova_senha": "senha-i1-456"}, headers=h).status_code == 200  # 1º acesso
     perfil = c.get("/api/portal/perfil", headers=h).json()
     assert perfil["aderencia"]["geral"] == 80.0 and perfil["pdi"][0]["uc_codigo"] == "C"
     pdi = c.get("/api/portal/pdi", headers=h).json()

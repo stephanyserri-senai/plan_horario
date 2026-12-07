@@ -103,6 +103,9 @@ UC transversal/técnica, substituição, solicitações, quadro 5:4...) estão e
 - Calendário/ações da turma (regra CALENDARIO_TURMA): `services/agenda_turma.py`, tabela `agenda_turma`, página `/turmas-acompanhamento`;
   `suspende_aula` vira Bloqueio da turma (motivo "[agenda da turma #id]"); `aula_extra` torna o dia letivo (`Calendarios.aulas_extras`).
   Perfil `orientador` (permissão `turmas.acompanhar`, também controla EPIs das turmas).
+- Acessos da equipe (Usuários → aba "Acessos da equipe"): `GET /api/instrutores/acessos-pendentes` + `POST /api/instrutores/acessos-em-lote`
+  (todo instrutor ativo ganha login ligado ao cadastro; `emails` completa quem não tem) e `POST /api/usuarios/lote` (demais perfis, `nome; e-mail; perfil`,
+  rótulo ou código). Login local: senha inicial comum só em hash + `trocar_senha`; no modo supabase, convite. Login local não aparece no Supabase Auth.
 - Calendário escolar (regra CALENDARIO_ESCOLAR): planilha F-OP-037 da unidade importada em `/calendario-escolar`
   (`services/calendario_planilha.py`: `ler` confere os dias letivos de cada mês com o "N dias" da planilha; `importar` com prévia e
   `confirmar`; `POST /api/calendarios/importar`), um calendário por turno (`calendarios.periodo` diurno/noturno; vazio = todos).

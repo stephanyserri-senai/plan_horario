@@ -35,6 +35,8 @@ def test_substituicao_e_notificacoes(db, mundo, monkeypatch):
     for inst_id, email in ((titular, "tit@teste"), (sub.id, "sub@teste")):
         assert c.post(f"/api/instrutores/{inst_id}/acesso", json={"email": email, "senha": "senha-inst-123"}, headers=adm).status_code == 200
     h_tit, h_sub = _login(c, "tit@teste", "senha-inst-123"), _login(c, "sub@teste", "senha-inst-123")
+    for h in (h_tit, h_sub):  # primeiro acesso: troca a senha inicial
+        assert c.post("/api/auth/senha", json={"senha_atual": "senha-inst-123", "nova_senha": "senha-nova-123"}, headers=h).status_code == 200
 
     corpo = {"cenario_id": m.cen.id, "instrutor_id": titular, "inicio": aula.data.isoformat(), "fim": aula.data.isoformat(),
              "substituto_id": sub.id, "motivo": "curto"}

@@ -634,8 +634,9 @@ def _criar_acesso(db: Session, ctx: Contexto, inst: Instrutor, email: str | None
     else:
         if not supabase and len(senha or "") < 8:
             raise EntradaInvalida("Defina uma senha inicial com ao menos 8 caracteres (o instrutor pode trocá-la depois).")
+        # login local: senha inicial dada pela supervisão; no primeiro acesso o instrutor define a dele
         u = Usuario(nome=inst.nome, email=email, senha_hash="!supabase" if supabase else hash_senha(senha), perfil="instrutor",
-                    instrutor_id=inst.id, acesso_global=False, ativo=True)
+                    instrutor_id=inst.id, acesso_global=False, ativo=True, trocar_senha=not supabase)
         db.add(u)
     if not inst.email:
         inst.email = email
@@ -663,19 +664,49 @@ def criar_acesso_instrutor(iid: int, dados: dict = Body(default={}), ctx: Contex
     return res
 
 
-@router.post("/instrutores/acessos-em-lote")
-def criar_acessos_em_lote(ctx: Contexto = Depends(requer("usuarios.gerenciar")), db: Session = Depends(get_db)):
-    """Convida por e-mail todos os instrutores ativos com e-mail e ainda sem acesso (modo Supabase Auth)."""
-    if get_settings().auth_modo != "supabase":
-        raise EntradaInvalida("No login local, libere o acesso de cada instrutor com uma senha inicial (botão “Acesso ao portal”).")
+def _instrutores_sem_acesso(db: Session, ctx: Contexto) -> list[Instrutor]:
     vinculados = set(db.scalars(select(Usuario.instrutor_id).where(Usuario.instrutor_id.isnot(None))))
+    return [i for i in db.scalars(select(Instrutor).where(Instrutor.ativo.is_(True)).order_by(Instrutor.nome))
+            if i.id not in vinculados and (ctx.unidades is None or i.unidade_id in ctx.unidades)]
+
+
+@router.get("/instrutores/acessos-pendentes")
+def acessos_pendentes(ctx: Contexto = Depends(requer("usuarios.gerenciar")), db: Session = Depends(get_db)):
+    """Instrutores ativos (no escopo) ainda sem login, com a situação de cada um para o acesso em lote."""
+    emails = {e.lower(): (p, iid) for e, p, iid in db.execute(select(Usuario.email, Usuario.perfil, Usuario.instrutor_id))}
+    total = db.scalar(select(func.count()).select_from(Instrutor).where(Instrutor.ativo.is_(True)))
+    lista = []
+    for i in _instrutores_sem_acesso(db, ctx):
+        email = (i.email or "").strip().lower()
+        if "@" not in email:
+            situacao = "sem_email"
+        elif email in emails and (emails[email][0] != "instrutor" or emails[email][1]):
+            situacao = "email_em_uso"
+        else:
+            situacao = "pronto"
+        lista.append({"id": i.id, "nome": i.nome, "matricula": i.matricula, "email": email or None, "situacao": situacao})
+    return {"modo": get_settings().auth_modo, "instrutores_ativos": total, "sem_acesso": lista}
+
+
+@router.post("/instrutores/acessos-em-lote")
+def criar_acessos_em_lote(dados: dict = Body(default={}), ctx: Contexto = Depends(requer("usuarios.gerenciar")), db: Session = Depends(get_db)):
+    """Cria o login de todos os instrutores ativos (no escopo) ainda sem acesso.
+    Login local: uma senha inicial comum (guardada com bcrypt), trocada pelo instrutor no primeiro acesso.
+    Supabase Auth: convite por e-mail. `emails` ({instrutor_id: e-mail}) completa quem não tem e-mail no cadastro;
+    `instrutor_ids` limita a quem foi escolhido."""
+    supabase = get_settings().auth_modo == "supabase"
+    senha = str(dados.get("senha") or "")
+    if not supabase and len(senha) < 8:
+        raise EntradaInvalida("Defina a senha inicial (ao menos 8 caracteres). Cada instrutor cria a dele no primeiro acesso.")
+    emails = {int(k): str(v).strip().lower() for k, v in (dados.get("emails") or {}).items() if str(v or "").strip()}
+    escolhidos = {int(x) for x in dados["instrutor_ids"]} if dados.get("instrutor_ids") is not None else None
     criados, falhas = [], []
-    for inst in db.scalars(select(Instrutor).where(Instrutor.ativo.is_(True), Instrutor.email.isnot(None)).order_by(Instrutor.nome)):
-        if inst.id in vinculados or (ctx.unidades is not None and inst.unidade_id not in ctx.unidades):
+    for inst in _instrutores_sem_acesso(db, ctx):
+        if escolhidos is not None and inst.id not in escolhidos:
             continue
         sp = db.begin_nested()
         try:
-            criados.append({"instrutor": inst.nome, **_criar_acesso(db, ctx, inst, None, None)})
+            criados.append({"instrutor": inst.nome, **_criar_acesso(db, ctx, inst, emails.get(inst.id), senha)})
             sp.commit()
         except (ConflitoValidacao, EntradaInvalida) as e:
             sp.rollback()
