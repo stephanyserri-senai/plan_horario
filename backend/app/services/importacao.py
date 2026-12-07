@@ -1091,6 +1091,12 @@ def _sugestoes(db: Session, tipo: str) -> dict:
         sug["turno_codigo"] = [["M", "M — matutino"], ["V", "V — vespertino"], ["N", "N — noturno"], ["S", "S — sábado manhã"], ["SV", "SV — sábado tarde"]]
     if "oferta" in campos:
         sug["oferta"] = [[o, o] for o in sorted({(x or "").upper() for x in db.scalars(select(MatrizCurricular.tipo_oferta).distinct()) if x})]
+    if "versao" in campos and "curso_codigo" in campos and tipo not in ("matrizes", "ucs", "estrutura_curricular"):
+        # versões já cadastradas: [versão, rótulo, sigla do curso] — a tela mostra só as do curso da linha
+        q = (select(MatrizCurricular, Curso.codigo).join(Curso, Curso.id == MatrizCurricular.curso_id)
+             .where(MatrizCurricular.ativo.is_(True), Curso.ativo.is_(True)).order_by(Curso.codigo, MatrizCurricular.versao))
+        sug["versao"] = [[m.versao, f"{m.versao}" + (f" — {m.tipo_oferta}" if m.tipo_oferta else "") + f" ({m.situacao})", cod]
+                         for m, cod in db.execute(q)]
     if "area" in campos:
         from app.models import Area
         sug["area"] = [[a.nome, a.nome] for a in db.scalars(select(Area).where(Area.ativo.is_(True)).order_by(Area.nome))]

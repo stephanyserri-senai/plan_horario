@@ -182,7 +182,15 @@ function CorrigirErros({ previa, aberto, fechar, aoRevalidar, aoImportar }: {
   const linhas: any[] = previa.itens.filter((i: any) => i.acao === "erro");
   const corrigidas: any[] = previa.itens.filter((i: any) => i.corrigida && ["criar", "atualizar"].includes(i.acao));
   const campos = Object.entries(previa.campos) as [string, any][];
-  const sug: Record<string, [string, string][]> = previa.sugestoes || {};
+  const sug: Record<string, string[][]> = previa.sugestoes || {};
+  /** Opções do campo na linha; a versão da matriz mostra só as do curso da linha (sem repetir a mesma versão). */
+  const opcoesDe = (i: any, c: string) => {
+    const l = sug[c];
+    if (!l || c !== "versao") return l;
+    const curso = String(valor(i, "curso_codigo")).trim().toUpperCase();
+    const vistos = new Set<string>();
+    return l.filter(([v, , cur]) => cur?.toUpperCase() === curso && !vistos.has(v) && !!vistos.add(v));
+  };
   const valor = (i: any, c: string) => edit[i.linha]?.[c] ?? i.brutos?.[c] ?? "";
   const [iguais, setIguais] = useState(true);
   /** Corrige o campo; com "aplicar às iguais", vale também para as outras linhas com o mesmo valor original nesse campo. */
@@ -236,11 +244,11 @@ function CorrigirErros({ previa, aberto, fechar, aoRevalidar, aoImportar }: {
             <ul className="imp-linha-erros">{i.erros.map((e: string, k: number) => <li key={k}>{e}</li>)}</ul>
             <div className="imp-campos">{ordem.map(([c, info]) => {
               const dest = citado(i, c);
-              const lista = sug[c];
+              const lista = opcoesDe(i, c);
               return <label key={c} className={dest ? "imp-campo destaque" : "imp-campo"}>
                 <span>{rotuloCampo(c)}{info.obrigatorio ? " *" : ""}</span>
                 {lista ? <select value={valor(i, c)} onChange={(e) => mudar(i.linha, c, e.target.value)}>
-                  <option value="">—</option>
+                  <option value="">{c === "versao" ? "— versão vigente do público" : "—"}</option>
                   {!lista.some(([v]) => v === valor(i, c)) && valor(i, c) && <option value={valor(i, c)}>{valor(i, c)} (não encontrado)</option>}
                   {lista.map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select>
                   : <input value={valor(i, c)} placeholder={info.tipo === "date" ? "dd/mm/aaaa" : ""} onChange={(e) => mudar(i.linha, c, e.target.value)} />}
