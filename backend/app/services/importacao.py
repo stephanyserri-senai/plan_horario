@@ -1101,7 +1101,9 @@ def _sugestoes(db: Session, tipo: str) -> dict:
         # versões já cadastradas: [versão, rótulo, sigla do curso] — a tela mostra só as do curso da linha
         q = (select(MatrizCurricular, Curso.codigo).join(Curso, Curso.id == MatrizCurricular.curso_id)
              .where(MatrizCurricular.ativo.is_(True), Curso.ativo.is_(True)).order_by(Curso.codigo, MatrizCurricular.versao))
-        sug["versao"] = [[m.versao, f"{m.versao}" + (f" — {m.tipo_oferta}" if m.tipo_oferta else "") + f" ({m.situacao})", cod]
+        # [versão, rótulo, sigla do curso, público da versão] — escolher a versão também preenche o público
+        sug["versao"] = [[m.versao, f"{m.versao}" + (f" — {m.tipo_oferta}" if m.tipo_oferta else " — sem público") + f" ({m.situacao})", cod,
+                          (m.tipo_oferta or "").upper()]
                          for m, cod in db.execute(q)]
     if "area" in campos:
         from app.models import Area

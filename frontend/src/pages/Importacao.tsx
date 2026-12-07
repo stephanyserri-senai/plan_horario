@@ -189,16 +189,19 @@ function CorrigirErros({ previa, aberto, fechar, aoRevalidar, aoImportar }: {
     if (!l || !["versao", "oferta"].includes(c) || !l.some((x) => x.length > 2)) return l;
     const curso = String(valor(i, "curso_codigo")).trim().toUpperCase();
     const vistos = new Set<string>();
-    return l.filter(([v, , cur]) => cur?.toUpperCase() === curso && !vistos.has(v) && !!vistos.add(v));
+    return l.filter(([v, , cur, pub]) => { const k = `${v}§${pub ?? ""}`; return cur?.toUpperCase() === curso && !vistos.has(k) && !!vistos.add(k); });
   };
   const valor = (i: any, c: string) => edit[i.linha]?.[c] ?? i.brutos?.[c] ?? "";
   const [iguais, setIguais] = useState(true);
   /** Corrige o campo; com "aplicar às iguais", vale também para as outras linhas com o mesmo valor original nesse campo. */
-  const mudar = (n: number, c: string, v: string) => {
+  const mudar = (n: number, c: string, v: string, junto: Record<string, string> = {}) => {
     const orig = linhas.find((i) => i.linha === n)?.brutos?.[c] ?? "";
-    const alvo = iguais ? linhas.filter((i) => i.linha === n || ((i.brutos?.[c] ?? "") === orig && edit[i.linha]?.[c] === undefined)) : linhas.filter((i) => i.linha === n);
+    const curso = String(valor(linhas.find((i) => i.linha === n), "curso_codigo")).toUpperCase();
+    // versão/público só valem para as linhas do mesmo curso
+    const mesmo = (i: any) => !["versao", "oferta"].includes(c) || String(valor(i, "curso_codigo")).toUpperCase() === curso;
+    const alvo = iguais ? linhas.filter((i) => i.linha === n || ((i.brutos?.[c] ?? "") === orig && edit[i.linha]?.[c] === undefined && mesmo(i))) : linhas.filter((i) => i.linha === n);
     const novo = { ...edit };
-    alvo.forEach((i) => { novo[i.linha] = { ...(novo[i.linha] || {}), [c]: v }; });
+    alvo.forEach((i) => { novo[i.linha] = { ...(novo[i.linha] || {}), [c]: v, ...junto }; });
     setEdit(novo);
   };
   const sem = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -247,8 +250,17 @@ function CorrigirErros({ previa, aberto, fechar, aoRevalidar, aoImportar }: {
               const lista = opcoesDe(i, c);
               return <label key={c} className={dest ? "imp-campo destaque" : "imp-campo"}>
                 <span>{rotuloCampo(c)}{info.obrigatorio ? " *" : ""}</span>
-                {lista ? <select value={valor(i, c)} onChange={(e) => mudar(i.linha, c, e.target.value)}>
-                  <option value="">{c === "versao" ? "— versão vigente do público" : "—"}</option>
+                {c === "versao" && lista ? (() => {
+                  // versão + público juntos: escolher a versão preenche o público dela
+                  const v = String(valor(i, "versao")), pub = String(valor(i, "oferta")).trim().toUpperCase();
+                  const atual = lista.find(([x, , , p]) => x === v && (p ?? "") === pub) || lista.find(([x]) => x === v);
+                  return <select value={atual ? `${atual[0]}§${atual[3] ?? ""}` : v ? "?" : ""}
+                    onChange={(e) => { const [nv, np] = e.target.value.split("§"); mudar(i.linha, "versao", nv, nv ? { oferta: np ?? "" } : {}); }}>
+                    <option value="">— versão vigente do público</option>
+                    {!atual && v && <option value="?" disabled>{v} (não encontrada neste curso)</option>}
+                    {lista.map(([x, r, , p]) => <option key={`${x}§${p}`} value={`${x}§${p ?? ""}`}>{r}</option>)}</select>;
+                })() : lista ? <select value={valor(i, c)} onChange={(e) => mudar(i.linha, c, e.target.value)}>
+                  <option value="">—</option>
                   {!lista.some(([v]) => v === valor(i, c)) && valor(i, c) && <option value={valor(i, c)}>{valor(i, c)} (não encontrado)</option>}
                   {lista.map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select>
                   : <input value={valor(i, c)} placeholder={info.tipo === "date" ? "dd/mm/aaaa" : ""} onChange={(e) => mudar(i.linha, c, e.target.value)} />}
