@@ -539,6 +539,22 @@ def _lista(v) -> list[str]:
     return [x.strip() for x in re.split(r"[;,|\n]+", str(v or "")) if x.strip()]
 
 
+def _nome_base_curso(nome: str | None) -> str:
+    n = norm(re.sub(r"\([^)]*\)", " ", nome or ""))
+    n = re.sub(r"^(curso )?(tecnico|tecnica) (em|de) ", "", n.replace("_", " ").strip())
+    return re.sub(r"[^a-z0-9]+", " ", n).strip()
+
+
+def _curso_existente(db, codigo: str, nome: str | None):
+    c = db.scalars(select(Curso).where(func.lower(Curso.codigo) == (codigo or "").lower())).first()
+    if c is not None:
+        return c
+    alvo = _nome_base_curso(nome)
+    if not alvo:
+        return None
+    return next((x for x in db.scalars(select(Curso)) if _nome_base_curso(x.nome) == alvo), None)
+
+
 def _preparar_estrutura(db, r, v, E, A):
     """Uma linha = uma UC; o curso e a matriz são criados/atualizados junto."""
     versao = v["versao"] or "1"
@@ -546,8 +562,13 @@ def _preparar_estrutura(db, r, v, E, A):
     for k_src, k_dst in (("modalidade", "modalidade"), ("tipo_curso", "tipo"), ("ch_curso", "carga_horaria_total")):
         if v.get(k_src) is not None:
             curso[k_dst] = v[k_src]
-    _area(r, v, curso, E, A)
     oferta = (v.get("oferta") or "").strip().upper()[:30] or None
+    if (getattr(r, "opcoes", None) or {}).get("so_novos"):
+        # "pular cursos já cadastrados": curso com a mesma sigla ou o mesmo nome (sem "Técnico em" e sem parênteses) fica de fora
+        ja = _curso_existente(db, v["curso_codigo"], v["curso_nome"])
+        if ja is not None:
+            return {"_ignorar": f"curso já cadastrado: {ja.codigo} — {ja.nome}", "_curso": curso, "_versao": versao, "_oferta": oferta}, None, [], []
+    _area(r, v, curso, E, A)
     mid = r.matriz(v["curso_codigo"], versao, oferta)
     ex = db.scalars(select(UnidadeCurricular).where(UnidadeCurricular.matriz_id == mid, func.lower(UnidadeCurricular.codigo) == v["uc_codigo"].lower())).first() if mid else None
     d = {"codigo": v["uc_codigo"], "nome": v["uc_nome"], "encontros_semanais": v["encontros_semanais"] or 1, "duracao_bloco_periodos": 4}
@@ -937,6 +958,8 @@ def _resumo_cargas(itens: list[dict]) -> dict:
     por: dict = {}
     pend = incons = 0
     for it in itens:
+        if it["acao"] == "ignorado":
+            continue
         d, v = it.get("dados") or {}, it.get("valores") or {}
         ext = it.get("extras") or {}
         k = (v.get("curso_codigo"), ext.get("_versao") or v.get("versao") or "1", ext.get("_oferta") or (v.get("oferta") or "").upper() or None)
@@ -992,7 +1015,9 @@ def gerar_previa(db: Session, ctx, nome: str, conteudo: bytes, tipo: str | None 
             erros.append(f"registro duplicado no arquivo (mesma chave da linha {vistos[chave]})")
         else:
             vistos[chave] = n
-        if erros:
+        if dados and dados.get("_ignorar"):
+            acao, erros, avisos = "ignorado", [], [dados["_ignorar"]]
+        elif erros:
             acao = "erro"
         elif tipo == "aulas":
             acao = "criar"
@@ -1006,7 +1031,9 @@ def gerar_previa(db: Session, ctx, nome: str, conteudo: bytes, tipo: str | None 
                       "tipos": (dados or {}).get("_tipos"), "areas_extra": (dados or {}).get("_areas"),
                       "extras": {k: v for k, v in (dados or {}).items() if k.startswith("_") and k not in ("_tipos", "_areas")}, "existente_id": getattr(existente, "id", None) if existente is not None else None})
     anterior = db.scalars(select(Importacao).where(Importacao.arquivo_hash == h, Importacao.status == "confirmada")).first()
-    resumo = {a: sum(1 for i in itens if i["acao"] == a) for a in ("criar", "atualizar", "sem_alteracao", "erro")}
+    resumo = {a: sum(1 for i in itens if i["acao"] == a) for a in ("criar", "atualizar", "sem_alteracao", "erro", "ignorado")}
+    if not resumo["ignorado"]:
+        resumo.pop("ignorado")
     previa = {"planilhas": list(folhas), "planilha": planilha, "cabecalhos": cab, "campos": {k: {"tipo": t, "obrigatorio": o} for k, (t, o, _s) in SPECS[tipo]["campos"].items()},
               "itens": itens, "resumo": resumo, "opcoes": opcoes or {},
               **({"cargas": _resumo_cargas(itens)} if tipo == "estrutura_curricular" else {}),
@@ -1125,7 +1152,8 @@ def _confirmar_estrutura(db: Session, ctx, imp: Importacao, itens: list[dict]) -
     prereqs = []
     criadas: set[int] = set()
     for it in itens:
-        if it["acao"] == "erro":
+        if it["acao"] in ("erro", "ignorado"):
+            rel["ignorados_ja_cadastrados"] = rel.get("ignorados_ja_cadastrados", 0) + (it["acao"] == "ignorado")
             continue
         ext = it["extras"]
         c = ext["_curso"]

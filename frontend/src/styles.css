@@ -1406,3 +1406,4 @@ span.at-ent { display: inline-block; width: auto; }
 .at-calinfo .seg { display: inline-flex; border: 1px solid var(--borda); border-radius: 8px; overflow: hidden; }
 .at-calinfo .seg button { border: 0; padding: 4px 10px; background: var(--superficie); color: var(--texto); cursor: pointer; }
 .at-calinfo .seg button.on { background: var(--info); color: #fff; }
+.check { display: inline-flex; align-items: center; gap: 8px; margin: 6px 0 10px; cursor: pointer; } .check input { width: 18px; height: 18px; }

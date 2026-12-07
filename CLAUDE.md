@@ -75,7 +75,8 @@ UC transversal/técnica, substituição, solicitações, quadro 5:4...) estão e
   em minutos uma vez só, na geração. Tutoria/encontro remoto = bloqueio `tutoria_ead` (sigla EAD na agenda; conta no 44 h e na carga
   docente). Importação: colunas "Carga horária da UC (h)" (total), "Modalidade da UC", "Carga horária EaD (h)", "Carga horária
   presencial (h)" (a coluna "Modalidade" é do curso); planilha antiga pede a distribuição na prévia (`opcoes.distribuicao`); prévia com
-  `cargas` por matriz; versão cadastrada aceita corrigir só a divisão. Impacto/correção: `services/correcao_carga.py`,
+  `cargas` por matriz; versão cadastrada aceita corrigir só a divisão. Opção da prévia `opcoes.so_novos` ("pular cursos já cadastrados": mesma sigla
+  ou mesmo nome sem "Técnico em"/parênteses, `importacao._curso_existente`) marca as linhas como `ignorado`. Impacto/correção: `services/correcao_carga.py`,
   `GET /api/cenarios/{id}/impacto-carga`, `POST .../aplicar-carga` (preserva realizadas e fixas). Indicadores: `indicadores.cargas_separadas`.
 - Um instrutor por UC (turma × UC × grupo): `validacao.titular_da_uc` + regra UM_INSTRUTOR_POR_UC (bloqueio; alerta com exceção
   regra_academica; não vale na substituição). O gerador restringe a atividade ao titular. `passar_uc` usa `substituir(..., transferir=True)`.

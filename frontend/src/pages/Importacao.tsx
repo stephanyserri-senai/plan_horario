@@ -14,7 +14,7 @@ const TIPOS: [string, string][] = [
   ["competencias", "Somente competências"], ["disponibilidade_instrutores", "Somente disponibilidade de instrutores"], ["unidades", "Dados complementares das unidades"],
 ];
 const NOME_TIPO = Object.fromEntries(TIPOS);
-const ACOES: Record<string, string> = { criar: "Novo", atualizar: "Atualizado", sem_alteracao: "Sem alteração", erro: "Com erro" };
+const ACOES: Record<string, string> = { criar: "Novo", atualizar: "Atualizado", sem_alteracao: "Sem alteração", erro: "Com erro", ignorado: "Já cadastrado (pulado)" };
 const SIGLAS: Record<string, string> = { uc: "UC", ucs: "UCs", ch: "CH", id: "ID", h: "(h)", pct: "(%)", nr: "NR" };
 const CAMPOS: Record<string, string> = {
   codigo: "Código", nome: "Nome", matricula: "Matrícula", email: "E-mail", unidade: "Unidade", unidade_codigo: "Unidade", area: "Área",
@@ -123,8 +123,10 @@ function Importacao() {
         })()}
         <Card titulo={`2. Prévia e validação — ${NOME_TIPO[previa.tipo] || previa.tipo}`}>
           <p>{Object.entries(previa.resumo).map(([k, v]) => <Badge key={k} tipo={k === "erro" ? "bloqueio" : k === "criar" ? "ok" : "info"}>{ACOES[k] || rotuloCampo(k)}: {String(v)}</Badge>)}</p>
+          {previa.tipo === "estrutura_curricular" && <label className="check"><input type="checkbox" checked={!!previa.opcoes?.so_novos}
+            onChange={(e) => remapear({ opcoes: { ...(previa.opcoes || {}), so_novos: e.target.checked } })} /> Pular cursos já cadastrados (mesma sigla ou mesmo nome) — só entram os cursos novos</label>}
           {previa.cargas && <ResumoCargasPrevia previa={previa} redefinir={(opcoes) => remapear({ opcoes })} />}
-          <select aria-label="Filtrar ação" value={filtroAcao} onChange={(e) => setFiltroAcao(e.target.value)}><option value="">Todas as linhas</option>{["criar", "atualizar", "sem_alteracao", "erro"].map((a) => <option key={a} value={a}>{ACOES[a]}</option>)}</select>
+          <select aria-label="Filtrar ação" value={filtroAcao} onChange={(e) => setFiltroAcao(e.target.value)}><option value="">Todas as linhas</option>{["criar", "atualizar", "sem_alteracao", "erro", "ignorado"].map((a) => <option key={a} value={a}>{ACOES[a]}</option>)}</select>
           <Tabela colunas={[{ chave: "linha", rotulo: "Linha" }, { chave: "acao", rotulo: "Ação", render: (i: any) => <Badge tipo={i.acao === "erro" ? "bloqueio" : i.acao === "criar" ? "ok" : "info"}>{ACOES[i.acao] || i.acao}</Badge> },
             { chave: "valores", rotulo: "Valores", render: (i: any) => <small>{Object.entries(i.valores).filter(([, v]) => v != null).map(([k, v]) => `${rotuloCampo(k)}: ${v}`).join(" · ")}</small> },
             { chave: "erros", rotulo: "Erros / avisos", render: (i: any) => <small>{[...i.erros, ...i.avisos].join("; ")}</small> }]} linhas={itens.slice(0, 500)} chave={(i) => i.linha} />
@@ -134,7 +136,7 @@ function Importacao() {
             <button className="btn" onClick={async () => { await api.post(`/api/importacao/${previa.id}/descartar`); setPrevia(null); hist.recarregar(); }}>Descartar</button></div>
         </Card>
       </>}
-      {rel && <Card titulo="Resultado"><p>Criados: {rel.criados} · Atualizados: {rel.atualizados} · Sem alteração: {rel.sem_alteracao} · Ignorados por erro: {rel.ignorados_por_erro}</p>
+      {rel && <Card titulo="Resultado"><p>Criados: {rel.criados} · Atualizados: {rel.atualizados} · Sem alteração: {rel.sem_alteracao} · Ignorados por erro: {rel.ignorados_por_erro}{rel.ignorados_ja_cadastrados ? ` · Cursos já cadastrados (pulados): ${rel.ignorados_ja_cadastrados} linha(s)` : ""}</p>
         {rel.matrizes !== undefined && <><h3>Impacto nas aulas já programadas</h3><ImpactoCarga /></>}
         {rel.aulas_bloqueadas?.length > 0 && <><h3>Aulas bloqueadas pela validação</h3><ul>{rel.aulas_bloqueadas.map((b: any, i: number) => <li key={i}>Linha {b.linha}: {b.motivo} {(b.ocorrencias || []).map((o: any) => o.descricao).join("; ")}</li>)}</ul></>}</Card>}
       <Card titulo="Histórico de importações">

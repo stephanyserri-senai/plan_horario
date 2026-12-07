@@ -190,3 +190,22 @@ def test_impacto_e_correcao_preservam_realizadas(db, mundo):
     assert r["aulas_removidas"] == 2
     ids = {a.id for a in db.scalars(select(Alocacao).where(Alocacao.cenario_id == m.cen.id, Alocacao.uc_id == m.uc_a.id, Alocacao.turma_id == m.t1.id))}
     assert a1.id in ids and a2.id not in ids and a3.id not in ids  # a realizada ficou
+
+
+def test_pular_cursos_ja_cadastrados(db, mundo):
+    """Opção da prévia: curso já cadastrado (mesma sigla ou mesmo nome, sem "Técnico em") fica de fora; só entram os novos."""
+    m = mundo
+    garantir_estrutura_fixa(db)
+    m.curso.nome = "Técnico em Curso 1"
+    db.commit()
+    csv_ = CAB + _linhas("X9", "Curso 1 (EAD)", "AUTOMAÇÃO", "", [("U1", "UC nova", 40, "presencial", "", "")]) \
+        + _linhas("NOV", "Curso novo", "AUTOMAÇÃO", "", [("N1", "UC do curso novo", 40, "presencial", "", "")])
+    imp = _importar(db, m.ctx, csv_, {"so_novos": True})
+    acoes = {i["valores"]["curso_codigo"]: i["acao"] for i in imp.previa["itens"]}
+    assert acoes == {"X9": "ignorado", "NOV": "criar"} and imp.previa["resumo"]["ignorado"] == 1
+    rel = _confirmar(db, m.ctx, imp)
+    assert rel["ignorados_ja_cadastrados"] == 1
+    assert db.scalar(select(Curso).where(Curso.codigo == "NOV")) is not None and db.scalar(select(Curso).where(Curso.codigo == "X9")) is None
+    # sem a opção, a mesma linha seria importada (curso com outra sigla)
+    imp = _importar(db, m.ctx, csv_)
+    assert {i["valores"]["curso_codigo"]: i["acao"] for i in imp.previa["itens"]}["X9"] == "criar"
