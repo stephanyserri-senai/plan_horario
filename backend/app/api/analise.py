@@ -247,9 +247,24 @@ def remapear(iid: int, d: dict = Body(...), ctx: Contexto = Depends(requer("impo
 
 @router.post("/importacao/{iid}/confirmar")
 def confirmar(iid: int, d: dict = Body(default={}), ctx: Contexto = Depends(requer("importacao.executar")), db: Session = Depends(get_db)):
-    rel = importacao.confirmar(db, ctx, iid, bool(d.get("ignorar_erros")))
+    """Grava a prévia. Com `manter_erros`, as linhas prontas são gravadas e as com erro voltam numa prévia nova
+    (`pendente`), só com elas, para corrigir na tela e importar depois."""
+    imp = db.get(Importacao, iid)
+    manter = bool(d.get("manter_erros"))
+    pend_args = None
+    if manter and imp is not None and imp.status == "previa" and imp.conteudo is not None:
+        linhas_erro = [i["linha"] for i in (imp.previa or {}).get("itens", []) if i["acao"] == "erro"]
+        if linhas_erro:
+            op = {**((imp.previa or {}).get("opcoes") or {}), "somente_linhas": linhas_erro}
+            pend_args = (imp.arquivo_nome, imp.conteudo, imp.tipo, (imp.previa or {}).get("planilha"), imp.mapeamento, imp.cenario_id, op)
+    rel = importacao.confirmar(db, ctx, iid, bool(d.get("ignorar_erros")) or manter)
+    pendente = None
+    if pend_args:
+        nome, conteudo, tipo, planilha, mapa, cen, op = pend_args
+        nova = importacao.gerar_previa(db, ctx, nome, conteudo, tipo, planilha, mapa, cen, opcoes=op)
+        pendente = {"id": nova.id, "tipo": nova.tipo, "mapeamento": nova.mapeamento, **nova.previa, "arquivo_ja_processado": None}
     db.commit()
-    return rel
+    return {**rel, "pendente": pendente}
 
 
 @router.post("/importacao/{iid}/descartar")

@@ -998,11 +998,24 @@ def gerar_previa(db: Session, ctx, nome: str, conteudo: bytes, tipo: str | None 
     mapa = {**sugerir_mapeamento(tipo, cab), **(mapeamento or {})}
     r = Resolvedor(db)
     r.opcoes = opcoes or {}
+    # correção na tela: só as linhas indicadas (as que ficaram com erro) e valores digitados por campo,
+    # validados com as mesmas regras do arquivo
+    somente = {int(x) for x in (r.opcoes.get("somente_linhas") or [])}
+    correcoes = {int(k): v for k, v in (r.opcoes.get("correcoes") or {}).items() if isinstance(v, dict)}
     itens, vistos = [], {}
     for n, linha in enumerate(linhas, start=2):
+        if somente and n not in somente:
+            continue
         if any(str(x or "").strip().upper().startswith("EXEMPLO") for x in list(linha.values())[:2]):
             continue  # linhas de exemplo dos modelos
-        vals, erros = _converter(tipo, linha, mapa)
+        mapa_l = mapa
+        if n in correcoes:
+            linha, mapa_l = dict(linha), dict(mapa)
+            for campo, valor in correcoes[n].items():
+                if campo in SPECS[tipo]["campos"]:
+                    col = mapa_l.get(campo) or f"__correcao__{campo}"
+                    mapa_l[campo], linha[col] = col, (valor if valor not in ("",) else None)
+        vals, erros = _converter(tipo, linha, mapa_l)
         avisos = []
         dados, existente = None, None
         if not erros:
@@ -1027,14 +1040,17 @@ def gerar_previa(db: Session, ctx, nome: str, conteudo: bytes, tipo: str | None 
             atual = auditoria.snapshot(existente)
             mud = {k: v for k, v in _json(dados).items() if not k.startswith("_") and atual.get(k) != v}
             acao = "atualizar" if mud else "sem_alteracao"
+        brutos = {c: _texto_bruto(linha.get(mapa_l.get(c))) for c in SPECS[tipo]["campos"]} if acao == "erro" else None
         itens.append({"linha": n, "acao": acao, "erros": erros, "avisos": avisos, "valores": _json(vals), "dados": _json(dados),
+                      "brutos": brutos, "corrigida": n in correcoes,
                       "tipos": (dados or {}).get("_tipos"), "areas_extra": (dados or {}).get("_areas"),
                       "extras": {k: v for k, v in (dados or {}).items() if k.startswith("_") and k not in ("_tipos", "_areas")}, "existente_id": getattr(existente, "id", None) if existente is not None else None})
     anterior = db.scalars(select(Importacao).where(Importacao.arquivo_hash == h, Importacao.status == "confirmada")).first()
     resumo = {a: sum(1 for i in itens if i["acao"] == a) for a in ("criar", "atualizar", "sem_alteracao", "erro", "ignorado")}
     if not resumo["ignorado"]:
         resumo.pop("ignorado")
-    previa = {"planilhas": list(folhas), "planilha": planilha, "cabecalhos": cab, "campos": {k: {"tipo": t, "obrigatorio": o} for k, (t, o, _s) in SPECS[tipo]["campos"].items()},
+    sugestoes = _sugestoes(db, tipo) if resumo["erro"] else {}
+    previa = {"planilhas": list(folhas), "planilha": planilha, "sugestoes": sugestoes, "cabecalhos": cab, "campos": {k: {"tipo": t, "obrigatorio": o} for k, (t, o, _s) in SPECS[tipo]["campos"].items()},
               "itens": itens, "resumo": resumo, "opcoes": opcoes or {},
               **({"cargas": _resumo_cargas(itens)} if tipo == "estrutura_curricular" else {}),
               "arquivo_ja_processado": {"importacao_id": anterior.id, "em": anterior.confirmado_em.isoformat() if anterior.confirmado_em else None} if anterior else None}
@@ -1046,6 +1062,39 @@ def gerar_previa(db: Session, ctx, nome: str, conteudo: bytes, tipo: str | None 
     imp.conteudo = conteudo
     db.flush()
     return imp
+
+
+def _texto_bruto(v) -> str:
+    """Valor da célula como o usuário digitaria (datas em dd/mm/aaaa)."""
+    if v is None:
+        return ""
+    if isinstance(v, datetime):
+        v = v.date()
+    if isinstance(v, date):
+        return v.strftime("%d/%m/%Y")
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v).strip()
+
+
+def _sugestoes(db: Session, tipo: str) -> dict:
+    """Valores aceitos nos campos mais comuns, para a correção na tela: [valor, rótulo]."""
+    campos = SPECS[tipo]["campos"]
+    sug: dict[str, list] = {}
+    cursos = [[c.codigo, f"{c.codigo} — {c.nome}"] for c in db.scalars(select(Curso).where(Curso.ativo.is_(True)).order_by(Curso.codigo))]
+    for k in ("curso_codigo",):
+        if k in campos:
+            sug[k] = cursos
+    if "unidade_codigo" in campos:
+        sug["unidade_codigo"] = [[u.codigo, f"{u.codigo} — {u.nome}"] for u in db.scalars(select(Unidade).where(Unidade.ativo.is_(True)).order_by(Unidade.codigo))]
+    if "turno_codigo" in campos:
+        sug["turno_codigo"] = [["M", "M — matutino"], ["V", "V — vespertino"], ["N", "N — noturno"], ["S", "S — sábado manhã"], ["SV", "SV — sábado tarde"]]
+    if "oferta" in campos:
+        sug["oferta"] = [[o, o] for o in sorted({(x or "").upper() for x in db.scalars(select(MatrizCurricular.tipo_oferta).distinct()) if x})]
+    if "area" in campos:
+        from app.models import Area
+        sug["area"] = [[a.nome, a.nome] for a in db.scalars(select(Area).where(Area.ativo.is_(True)).order_by(Area.nome))]
+    return sug
 
 
 def confirmar(db: Session, ctx, importacao_id: int, ignorar_erros: bool = False, correcoes: dict | None = None) -> dict:

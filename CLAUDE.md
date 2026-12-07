@@ -116,6 +116,9 @@ UC transversal/técnica, substituição, solicitações, quadro 5:4...) estão e
   (`cursos.contagem_aula`, `regras_aula.regras_da_turma`/`regras_do_curso`); teórica × prática (`ch_teorica`/`ch_pratica`,
   `carga_uc.partes_presenciais`, `alocacoes.parte`, prática no laboratório da UC e teórica em sala comum; tipo de oferta NEM = SESI).
 - Menu do frontend agrupado por tarefa e página inicial por perfil (`INICIO_POR_PERFIL` no App); guia em docs/GUIA_POR_PERFIL.md.
+- Importação com erros: `confirmar` com `manter_erros` grava as linhas certas e devolve `pendente` (nova prévia só das linhas com erro,
+  `opcoes.somente_linhas`); o pop-up `CorrigirErros` (Importacao.tsx) edita os campos (`brutos` + `sugestoes`), revalida via `remapear` com
+  `opcoes.correcoes` ({linha: {campo: valor}}) e importa as que ficaram certas; "aplicar a todas as linhas com o mesmo valor" é padrão.
 - Testes com data fixa: use a fixture `hoje_fixo` (conftest) para não depender do relógio.
 - Riscos: `services/resolucoes.sugerir` dá uma correção por caso (acao para `services/sugestoes.aplicar`); trocar sala e
   remarcar valem também com o horário publicado (ajuste operacional, como a substituição).

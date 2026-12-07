@@ -711,3 +711,33 @@ def test_migracao_0006_noite_1830_2200_desloca_aulas():
         reset_engine(URL)
         with adm.connect() as c:
             c.execute(text(f"DROP DATABASE IF EXISTS {nome} WITH (FORCE)"))
+
+
+def test_importa_as_prontas_e_corrige_as_com_erro_na_tela(db, mundo):
+    """As linhas certas entram; as com erro voltam numa prévia só delas, corrigidas campo a campo e revalidadas."""
+    from app.main import app
+    from app.models import Instrutor
+    c = TestClient(app)
+    h = {"Authorization": "Bearer " + c.post("/api/auth/login", json={"email": "admin@teste", "senha": "senha-forte-1"}).json()["token"]}
+    csv = "Matrícula;Nome;Unidade\nZ1;Fulano;U1\nZ2;;U1\nZ3;Beltrano;XX\n".encode()
+    p = c.post("/api/importacao/previa", files={"arquivo": ("i.csv", csv, "text/csv")}, data={"tipo": "instrutores"}, headers=h).json()
+    assert p["resumo"]["criar"] == 1 and p["resumo"]["erro"] == 2 and "unidade_codigo" in p["sugestoes"]
+    r = c.post(f"/api/importacao/{p['id']}/confirmar", json={"manter_erros": True}, headers=h).json()
+    assert r["criados"] == 1 and r["pendente"]["resumo"] == {"criar": 0, "atualizar": 0, "sem_alteracao": 0, "erro": 2}
+    pend = r["pendente"]
+    linhas = {i["linha"]: i for i in pend["itens"]}
+    assert set(linhas) == {3, 4} and linhas[4]["brutos"]["unidade_codigo"] == "XX"
+    # corrige só uma: a outra continua com erro
+    p2 = c.post(f"/api/importacao/{pend['id']}/remapear", headers=h,
+                json={"mapeamento": pend["mapeamento"], "opcoes": {**pend["opcoes"], "correcoes": {"3": {"nome": "Ciclano"}}}}).json()
+    assert p2["resumo"]["criar"] == 1 and p2["resumo"]["erro"] == 1 and next(i for i in p2["itens"] if i["linha"] == 3)["corrigida"]
+    r2 = c.post(f"/api/importacao/{pend['id']}/confirmar", json={"manter_erros": True}, headers=h).json()
+    assert r2["criados"] == 1 and r2["pendente"]["resumo"]["erro"] == 1
+    p3 = r2["pendente"]
+    p3 = c.post(f"/api/importacao/{p3['id']}/remapear", headers=h,
+                json={"mapeamento": p3["mapeamento"], "opcoes": {**p3["opcoes"], "correcoes": {"4": {"unidade_codigo": "U1"}}}}).json()
+    assert p3["resumo"]["criar"] == 1 and p3["resumo"]["erro"] == 0
+    r3 = c.post(f"/api/importacao/{p3['id']}/confirmar", json={"manter_erros": True}, headers=h).json()
+    assert r3["criados"] == 1 and r3["pendente"] is None
+    db.expire_all()
+    assert {i.nome for i in db.query(Instrutor).filter(Instrutor.matricula.in_(["Z1", "Z2", "Z3"]))} == {"Fulano", "Ciclano", "Beltrano"}

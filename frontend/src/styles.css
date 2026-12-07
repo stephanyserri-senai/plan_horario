@@ -1407,3 +1407,18 @@ span.at-ent { display: inline-block; width: auto; }
 .at-calinfo .seg button { border: 0; padding: 4px 10px; background: var(--superficie); color: var(--texto); cursor: pointer; }
 .at-calinfo .seg button.on { background: var(--info); color: #fff; }
 .check { display: inline-flex; align-items: center; gap: 8px; margin: 6px 0 10px; cursor: pointer; } .check input { width: 18px; height: 18px; }
+
+/* importação: aviso das linhas com erro e pop-up de correção */
+.imp-erros-aviso { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 12px; margin: 8px 0;
+  border: 1px solid #f1c2c2; background: #fdf3f3; border-radius: 8px; }
+.imp-erros-aviso small { display: block; color: #6b4a4a; }
+.imp-corrigir { display: flex; flex-direction: column; gap: 12px; max-height: 62vh; overflow: auto; padding-right: 4px; }
+.imp-linha { border: 1px solid #e3e6ec; border-radius: 8px; padding: 10px 12px; background: #fff; }
+.imp-linha-cab { display: flex; gap: 8px; align-items: baseline; }
+.imp-linha-cab span { color: #5b6475; font-size: .9em; }
+.imp-linha-erros { margin: 6px 0 8px; padding-left: 18px; color: #b42318; font-size: .9em; }
+.imp-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.imp-campo { display: flex; flex-direction: column; gap: 2px; font-size: .85em; color: #5b6475; }
+.imp-campo input, .imp-campo select { font-size: 1em; }
+.imp-campo.destaque span { color: #b42318; font-weight: 600; }
+.imp-campo.destaque input, .imp-campo.destaque select { border-color: #e5484d; background: #fff7f7; }
