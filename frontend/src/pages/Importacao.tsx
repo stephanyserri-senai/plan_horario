@@ -183,10 +183,10 @@ function CorrigirErros({ previa, aberto, fechar, aoRevalidar, aoImportar }: {
   const corrigidas: any[] = previa.itens.filter((i: any) => i.corrigida && ["criar", "atualizar"].includes(i.acao));
   const campos = Object.entries(previa.campos) as [string, any][];
   const sug: Record<string, string[][]> = previa.sugestoes || {};
-  /** Opções do campo na linha; a versão da matriz mostra só as do curso da linha (sem repetir a mesma versão). */
+  /** Opções do campo na linha; versão da matriz e público mostram só os do curso da linha (sem repetir). */
   const opcoesDe = (i: any, c: string) => {
     const l = sug[c];
-    if (!l || c !== "versao") return l;
+    if (!l || !["versao", "oferta"].includes(c) || !l.some((x) => x.length > 2)) return l;
     const curso = String(valor(i, "curso_codigo")).trim().toUpperCase();
     const vistos = new Set<string>();
     return l.filter(([v, , cur]) => cur?.toUpperCase() === curso && !vistos.has(v) && !!vistos.add(v));

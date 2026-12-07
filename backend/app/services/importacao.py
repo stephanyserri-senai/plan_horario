@@ -1090,7 +1090,13 @@ def _sugestoes(db: Session, tipo: str) -> dict:
     if "turno_codigo" in campos:
         sug["turno_codigo"] = [["M", "M — matutino"], ["V", "V — vespertino"], ["N", "N — noturno"], ["S", "S — sábado manhã"], ["SV", "SV — sábado tarde"]]
     if "oferta" in campos:
-        sug["oferta"] = [[o, o] for o in sorted({(x or "").upper() for x in db.scalars(select(MatrizCurricular.tipo_oferta).distinct()) if x})]
+        if "curso_codigo" in campos and tipo != "estrutura_curricular":
+            # públicos de cada curso: [público, rótulo, sigla do curso] — a tela mostra só os do curso da linha
+            q = (select(MatrizCurricular.tipo_oferta, Curso.codigo).join(Curso, Curso.id == MatrizCurricular.curso_id)
+                 .where(MatrizCurricular.ativo.is_(True), MatrizCurricular.tipo_oferta.is_not(None)).distinct())
+            sug["oferta"] = sorted([[o.upper(), o.upper(), cod] for o, cod in db.execute(q) if o], key=lambda x: (x[2], x[0]))
+        else:
+            sug["oferta"] = [[o, o] for o in sorted({(x or "").upper() for x in db.scalars(select(MatrizCurricular.tipo_oferta).distinct()) if x})]
     if "versao" in campos and "curso_codigo" in campos and tipo not in ("matrizes", "ucs", "estrutura_curricular"):
         # versões já cadastradas: [versão, rótulo, sigla do curso] — a tela mostra só as do curso da linha
         q = (select(MatrizCurricular, Curso.codigo).join(Curso, Curso.id == MatrizCurricular.curso_id)
