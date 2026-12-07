@@ -14,7 +14,9 @@ def _h(c):
     return {"Authorization": "Bearer " + c.post("/api/auth/login", json={"email": "admin@teste", "senha": "senha-forte-1"}).json()["token"]}
 
 
-def test_epis_do_curso_viram_controle_da_turma(db, mundo):
+def test_epis_do_curso_viram_controle_da_turma(db, mundo, hoje_fixo):
+    from app.services import epis
+    hoje_fixo(epis)
     from app.models import Area
     m = mundo
     area = Area(codigo="EPI", nome="TESTE EPI", unidade_id=m.unidade.id, ativo=True)
@@ -30,7 +32,7 @@ def test_epis_do_curso_viram_controle_da_turma(db, mundo):
     # turmas já existentes (T1, T2: 30 alunos, início 03/08) recebem o EPI; turma que já começou ganha uma semana de prazo
     itens = db.scalars(select(EpiTurma).where(EpiTurma.turma_id == m.t1.id)).all()
     from datetime import timedelta
-    esperado = date(2026, 7, 24) if date.today() < date(2026, 8, 3) else max(date(2026, 7, 24), date.today() + timedelta(days=7))
+    esperado = date(2026, 11, 10)  # turma já começou: hoje (fixo em 03/11/2026) + 7 dias
     assert [(e.nome, e.quantidade, e.prazo) for e in itens] == [("Luva isolante", 60, esperado)]
     # turma nova pelo cadastro também
     base = {"curso_id": m.curso.id, "matriz_id": m.matriz.id, "turno_id": m.manha.id, "qtd_alunos": 12, "data_inicio": "2026-12-01",

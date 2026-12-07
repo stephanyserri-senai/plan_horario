@@ -1,6 +1,6 @@
 """Planejamento: cenários, atividades recorrentes, alocações (aulas datadas),
 otimização, simulação, validação, auditoria e registros para aprendizado."""
-from datetime import date, datetime
+from datetime import date, datetime, time
 
 from sqlalchemy import (
     ARRAY,
@@ -10,6 +10,7 @@ from sqlalchemy import (
     Computed,
     Date,
     DateTime,
+    Time,
     Float,
     ForeignKey,
     Index,
@@ -185,6 +186,8 @@ class Alocacao(Base):
     status: Mapped[str] = mapped_column(String(20), default="programada")
     fixa: Mapped[bool] = mapped_column(Boolean, default=False)
     origem: Mapped[str] = mapped_column(String(20), default="manual")
+    # UC com carga teórica e prática (ex.: SESI/NEM): parte desta aula — "teorica" (sala comum) ou "pratica" (laboratório)
+    parte: Mapped[str | None] = mapped_column(String(10))
     observacao: Mapped[str | None] = mapped_column(Text)
     excecao_id: Mapped[int | None] = mapped_column(ForeignKey("excecoes_autorizadas.id"))
     versao: Mapped[int] = mapped_column(Integer, default=1)
@@ -368,7 +371,8 @@ class HistoricoAuditoria(Base):
 class Usuario(Base):
     __tablename__ = "usuarios"
     __table_args__ = (
-        CheckConstraint("perfil in ('administrador','planejador','coordenador','instrutor','observador')", name="usuarios_perfil_check"),
+        CheckConstraint("perfil in ('administrador','planejador','coordenador','instrutor','observador','analista_adm','orientador')",
+                        name="usuarios_perfil_check"),
     )
     id: Mapped[int] = mapped_column(primary_key=True)
     nome: Mapped[str] = mapped_column(String(200))
@@ -544,3 +548,64 @@ class SolicitacaoDiaria(Base):
     decidido_em: Mapped[datetime | None] = mapped_column(DateTime)
     pago_em: Mapped[date | None] = mapped_column(Date)
     criado_em: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+
+class AgendaTurma(Base):
+    """Calendário próprio da turma e ações da orientação: dia sem aula, aula extra (reposição), conselho de classe, reunião
+    de pais, avaliação, visita técnica, evento… `suspende_aula` tira o dia (ou o horário) das aulas da turma; `aula_extra`
+    torna letivo um dia que não seria."""
+    __tablename__ = "agenda_turma"
+    __table_args__ = (
+        CheckConstraint("tipo in ('sem_aula','aula_extra','conselho_classe','reuniao_pais','avaliacao','visita_tecnica',"
+                        "'entrega_epi','evento','outro')", name="agenda_turma_tipo_check"),
+        CheckConstraint("status in ('planejada','realizada','cancelada')", name="agenda_turma_status_check"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    turma_id: Mapped[int] = mapped_column(ForeignKey("turmas.id", ondelete="CASCADE"), index=True)
+    data: Mapped[date] = mapped_column(Date, index=True)
+    tipo: Mapped[str] = mapped_column(String(20))
+    titulo: Mapped[str] = mapped_column(String(200))
+    descricao: Mapped[str | None] = mapped_column(Text)
+    hora_inicio: Mapped[time | None] = mapped_column(Time)
+    hora_fim: Mapped[time | None] = mapped_column(Time)
+    suspende_aula: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    status: Mapped[str] = mapped_column(String(12), default="planejada", server_default="planejada")
+    encaminhamentos: Mapped[str | None] = mapped_column(Text)  # conselho de classe: decisões e encaminhamentos
+    responsavel_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"))
+    criado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"))
+    criado_em: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class EntradaTurma(Base):
+    """Workflow de entrada de turmas: a demanda (empresa, SEDU, edital, comercial…) é acompanhada até ter curso, versão,
+    unidade, turno e datas; só ao CONFIRMAR vira turma e entra no ciclo de programação (gerador)."""
+    __tablename__ = "entradas_turma"
+    __table_args__ = (
+        CheckConstraint("status in ('solicitada','em_analise','aguardando_confirmacao','confirmada','cancelada')",
+                        name="entradas_turma_status_check"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    titulo: Mapped[str] = mapped_column(String(200))
+    origem: Mapped[str | None] = mapped_column(String(40))  # empresa, SEDU, edital, comercial, interna…
+    cliente: Mapped[str | None] = mapped_column(String(200))
+    curso_id: Mapped[int | None] = mapped_column(ForeignKey("cursos.id", ondelete="SET NULL"))
+    matriz_id: Mapped[int | None] = mapped_column(ForeignKey("matrizes_curriculares.id", ondelete="SET NULL"))
+    tipo_oferta: Mapped[str | None] = mapped_column(String(10))  # HTC, AIT, NEM…
+    numero_turma: Mapped[str | None] = mapped_column(String(20))  # número da turma no código (TIPO-SIGLA-NÚMERO)
+    unidade_id: Mapped[int | None] = mapped_column(ForeignKey("unidades.id"))
+    turno_id: Mapped[int | None] = mapped_column(ForeignKey("turnos.id"))
+    qtd_alunos: Mapped[int | None] = mapped_column(Integer)
+    data_inicio: Mapped[date | None] = mapped_column(Date)
+    data_fim: Mapped[date | None] = mapped_column(Date)
+    dias_possiveis: Mapped[list[int] | None] = mapped_column(ARRAY(Integer))
+    prioridade: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
+    status: Mapped[str] = mapped_column(String(25), default="solicitada", server_default="solicitada")
+    observacoes: Mapped[str | None] = mapped_column(Text)
+    motivo_cancelamento: Mapped[str | None] = mapped_column(Text)
+    historico: Mapped[list | None] = mapped_column(JSONB)  # [{em, por, de, para, nota}]
+    responsavel_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"))
+    turma_id: Mapped[int | None] = mapped_column(ForeignKey("turmas.id", ondelete="SET NULL"))
+    criado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"))
+    criado_em: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    atualizado_em: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())

@@ -29,6 +29,22 @@ def regras_aula(db: Session) -> dict:
     return {**PADRAO, **(cfg.valor if cfg and isinstance(cfg.valor, dict) else {})}
 
 
+def regras_do_curso(db: Session, curso_id: int | None, base: dict | None = None) -> dict:
+    """Regras de aula valendo para o curso: o padrão da instituição, com a contagem do curso quando ele tem a sua
+    ("hora_aula" = cada aula vale 1 h, hora-relógio; "relogio" = minutos reais, 55/50 min)."""
+    regras = dict(base) if base is not None else regras_aula(db)
+    if curso_id:
+        from app.models import Curso
+        c = db.get(Curso, curso_id)
+        if c is not None and getattr(c, "contagem_aula", None) in ("hora_aula", "relogio"):
+            regras["contagem"] = c.contagem_aula
+    return regras
+
+
+def regras_da_turma(db: Session, turma, base: dict | None = None) -> dict:
+    return regras_do_curso(db, getattr(turma, "curso_id", None), base)
+
+
 def hora_aula(regras: dict) -> bool:
     return regras.get("contagem", "relogio") == "hora_aula"
 

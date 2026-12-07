@@ -39,7 +39,7 @@ from app.models import (
 from app.services import auditoria
 from app.services.calendario import Calendarios, bloco_de_periodos, combinar, minutos_do_bloco, periodos_por_turno
 from app.services.carga_uc import ch_presencial
-from app.services.regras_aula import credito_bloco, regras_aula
+from app.services.regras_aula import credito_bloco, regras_aula, regras_da_turma
 from app.services.planejamento import ambientes_compativeis, area_da_turma, instrutores_elegiveis, nivel_da_turma
 from app.services.validacao import (
     BLOQUEIO,
@@ -105,7 +105,7 @@ def resolver_horario(db: Session, turma: Turma, d: DadosAula) -> tuple[datetime,
             bloco = bloco_de_periodos(db, d.periodo_inicio_id, d.num_periodos or 1, d.data.weekday())
         except ValueError as e:
             raise EntradaInvalida(str(e))
-        return combinar(d.data, bloco[0].hora_inicio), combinar(d.data, bloco[-1].hora_fim), credito_bloco(regras_aula(db), bloco)
+        return combinar(d.data, bloco[0].hora_inicio), combinar(d.data, bloco[-1].hora_fim), credito_bloco(regras_da_turma(db, turma), bloco)
     if d.hora_inicio and d.hora_fim:
         ini, fim = combinar(d.data, d.hora_inicio), combinar(d.data, d.hora_fim)
         if fim <= ini:
@@ -115,7 +115,7 @@ def resolver_horario(db: Session, turma: Turma, d: DadosAula) -> tuple[datetime,
                     if d.data.weekday() in (p.dias_semana or []) and d.hora_inicio <= p.hora_inicio and p.hora_fim <= d.hora_fim]
         if turma.turno_id and any(p.turno_id == turma.turno_id for p in contidos):
             contidos = [p for p in contidos if p.turno_id == turma.turno_id]
-        mins = credito_bloco(regras_aula(db), contidos) if contidos else int((fim - ini).total_seconds() // 60)
+        mins = credito_bloco(regras_da_turma(db, turma), contidos) if contidos else int((fim - ini).total_seconds() // 60)
         return ini, fim, mins
     raise EntradaInvalida("Informe o período inicial e a quantidade de períodos, ou os horários de início e término.")
 

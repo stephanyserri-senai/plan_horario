@@ -174,6 +174,8 @@ def resolver(entrada: EntradaSolver) -> SaidaSolver:
             termos["demanda_nao_atendida"].append((fator, falta))
             if a.urgencia > 0:
                 termos["prazos"].append((a.urgencia, falta))
+            if a.carga_rel > 0:
+                termos["maior_carga"].append((a.carga_rel, falta))
 
     # ------------------------------------------------------------ fases
     fixas = entrada.fixas

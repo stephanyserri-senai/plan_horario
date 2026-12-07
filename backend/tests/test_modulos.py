@@ -103,7 +103,9 @@ def test_nao_modular_passa_o_restante_para_o_proximo_semestre(db, mundo):
         resolucoes.proximo_semestre(db, m.ctx, tuc.id)
 
 
-def test_remanejar_o_habilitado(db, mundo):
+def test_remanejar_o_habilitado(db, mundo, hoje_fixo):
+    from app.services import substituicao, resolucoes
+    hoje_fixo(substituicao, resolucoes)
     """B só tem I1; I1 dá A na T2, que I2 também pode dar: remanejar I2 para A e liberar I1."""
     m = mundo
     from app.services import alocacao as aloc

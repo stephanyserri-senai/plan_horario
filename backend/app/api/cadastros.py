@@ -149,12 +149,36 @@ FIXA_MSG = ("As unidades (Beira Mar e Porto) e as áreas tecnológicas são fixa
 CAMPOS_LISTA_UC = {"codigo", "nome", "carga_horaria_total", "modalidade", "categoria", "matriz_id"}
 
 
+def _teorica_pratica(obj, dados: dict):
+    """Presencial teórica + prática (ex.: SESI/NEM): as duas juntas têm de somar a carga presencial; só uma informada = a outra
+    é calculada; nenhuma = a UC não separa teoria e prática."""
+    val = lambda k: dados[k] if k in dados else getattr(obj, k, None)  # noqa: E731
+    t, p = val("ch_teorica"), val("ch_pratica")
+    t = None if t in ("", None) else int(float(t))
+    p = None if p in ("", None) else int(float(p))
+    pres = int(val("carga_horaria_presencial") or 0)
+    if t is None and p is None:
+        return
+    if (t is not None and t < 0) or (p is not None and p < 0):
+        raise EntradaInvalida("Carga teórica e prática não podem ser negativas.")
+    if t is None:
+        t = pres - p
+    if p is None:
+        p = pres - t
+    if t < 0 or p < 0 or t + p != pres:
+        raise EntradaInvalida(f"Teórica ({t} h) + prática ({p} h) deve somar a carga presencial ({pres} h).")
+    dados["ch_teorica"], dados["ch_pratica"] = t, p
+    obj.ch_teorica, obj.ch_pratica = t, p
+
+
 def _cargas_uc(obj, dados: dict, novo: bool):
     """Total = EaD + presencial; modalidade da UC conforme as cargas (conflito = erro). Sem a divisão no formulário,
     a modalidade decide (presencial = tudo presencial; EAD = tudo EaD); semipresencial exige as horas."""
     from app.services.carga_uc import ErroCarga, resolver
     chaves = ("carga_horaria_total", "carga_horaria_ead", "carga_horaria_presencial", "modalidade")
     if not novo and not any(k in dados and dados[k] != getattr(obj, k, None) for k in chaves):
+        if any(k in dados and dados[k] != getattr(obj, k, None) for k in ("ch_teorica", "ch_pratica")):
+            _teorica_pratica(obj, dados)
         return
     val = lambda k: dados[k] if k in dados else getattr(obj, k, None)  # noqa: E731
     mexeu_parcelas = any(k in dados and (novo or dados[k] != getattr(obj, k, None)) for k in ("carga_horaria_ead", "carga_horaria_presencial"))
@@ -175,6 +199,7 @@ def _cargas_uc(obj, dados: dict, novo: bool):
     for k in ("carga_horaria_total", "carga_horaria_ead", "carga_horaria_presencial", "modalidade"):
         dados[k] = r[k]
         setattr(obj, k, r[k])
+    _teorica_pratica(obj, dados)
     if mexeu_parcelas or novo:
         dados["divisao_confirmada"] = True
         obj.divisao_confirmada = True

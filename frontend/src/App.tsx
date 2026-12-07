@@ -28,32 +28,43 @@ import Relatorios from "./pages/Relatorios";
 import Simulador from "./pages/Simulador";
 import Substituicoes from "./pages/Substituicoes";
 import Impressoes from "./components/Impressoes";
+import EntradaTurmas from "./pages/EntradaTurmas";
+import AcompanhamentoTurmas from "./pages/AcompanhamentoTurmas";
 import Diarias from "./components/Diarias";
 import Agendamentos from "./components/AgendaAmbientes";
 import Usuarios from "./pages/Usuarios";
 
 type Item = { para: string; rotulo: string; icone: string; acao?: string };
+// Menu por tarefa: cada perfil vê só o que pode usar (acao = permissão; "a|b" = qualquer uma).
 const MENU: { grupo: string; itens: Item[] }[] = [
-  { grupo: "Planejamento", itens: [
+  { grupo: "Visão geral", itens: [
     { para: "/", rotulo: "Início", icone: "▦", acao: "alocacoes.ler" },
     { para: "/acompanhamento", rotulo: "Ocupação e andamento", icone: "📊", acao: "indicadores.ler" },
     { para: "/consultas", rotulo: "Consultas", icone: "🔎", acao: "alocacoes.ler" },
-    { para: "/cronograma", rotulo: "Cronograma (Gantt)", icone: "▬", acao: "indicadores.ler" },
-    { para: "/grade", rotulo: "Grade horária", icone: "▤", acao: "alocacoes.ler" },
-    { para: "/geracao", rotulo: "Gerar horários", icone: "⚙", acao: "alocacoes.ler" },
-    { para: "/planejamento", rotulo: "Semestres e aprovação", icone: "☰", acao: "alocacoes.ler" },
-    { para: "/simulador", rotulo: "Simular nova turma", icone: "◇", acao: "simulacao.executar" },
     { para: "/gargalos", rotulo: "Riscos e gargalos", icone: "⚠", acao: "indicadores.ler" },
     { para: "/relatorios", rotulo: "Relatórios", icone: "⎙", acao: "exportacao.executar" },
-    { para: "/substituicoes", rotulo: "Substituições", icone: "🔁", acao: "alocacoes.ler" },
+  ] },
+  { grupo: "Turmas", itens: [
+    { para: "/entradas", rotulo: "Entrada de turmas", icone: "📥", acao: "entradas.gerenciar|cadastros.ler" },
+    { para: "/cadastros/turmas", rotulo: "Turmas", icone: "👥", acao: "cadastros.ler" },
+    { para: "/turmas-acompanhamento", rotulo: "Acompanhamento das turmas", icone: "📅", acao: "turmas.acompanhar|cadastros.ler" },
+    { para: "/epis", rotulo: "EPIs das turmas", icone: "🦺", acao: "cadastros.ler" },
+  ] },
+  { grupo: "Programação", itens: [
+    { para: "/grade", rotulo: "Grade horária", icone: "▤", acao: "alocacoes.ler" },
+    { para: "/geracao", rotulo: "Gerar horários", icone: "⚙", acao: "otimizacao.executar" },
+    { para: "/planejamento", rotulo: "Semestres e aprovação", icone: "☰", acao: "alocacoes.ler" },
+    { para: "/cronograma", rotulo: "Cronograma (Gantt)", icone: "▬", acao: "indicadores.ler" },
+    { para: "/simulador", rotulo: "Simular nova turma", icone: "◇", acao: "simulacao.executar" },
+    { para: "/substituicoes", rotulo: "Substituições", icone: "🔁", acao: "alocacoes.editar" },
+    { para: "/agendamentos", rotulo: "Agendamento de ambientes", icone: "🏫", acao: "alocacoes.ler" },
+  ] },
+  { grupo: "Solicitações", itens: [
     { para: "/solicitacoes", rotulo: "Solicitações dos instrutores", icone: "📝", acao: "solicitacoes.aprovar" },
     { para: "/impressoes", rotulo: "Pedidos de impressão", icone: "🖨", acao: "solicitacoes.aprovar" },
     { para: "/diarias", rotulo: "Diárias", icone: "🧳", acao: "solicitacoes.aprovar" },
-    { para: "/agendamentos", rotulo: "Agendamento de ambientes", icone: "🏫", acao: "alocacoes.ler" },
-    { para: "/epis", rotulo: "EPIs das turmas", icone: "🦺", acao: "cadastros.ler" },
   ] },
   { grupo: "Cadastros", itens: [
-    { para: "/cadastros/turmas", rotulo: "Turmas", icone: "👥", acao: "cadastros.ler" },
     { para: "/cadastros/instrutores", rotulo: "Instrutores", icone: "👤", acao: "cadastros.ler" },
     { para: "/cadastros/cursos", rotulo: "Cursos, matrizes e UCs", icone: "🎓", acao: "cadastros.ler" },
     { para: "/cadastros/ambientes", rotulo: "Salas e laboratórios", icone: "🏫", acao: "cadastros.ler" },
@@ -65,10 +76,13 @@ const MENU: { grupo: string; itens: Item[] }[] = [
   { grupo: "Administração", itens: [
     { para: "/usuarios", rotulo: "Usuários e permissões", icone: "🔑", acao: "usuarios.gerenciar" },
     { para: "/regras", rotulo: "Regras do sistema", icone: "📘", acao: "cadastros.ler" },
-    { para: "/configuracoes", rotulo: "Configurações", icone: "⚒", acao: "cadastros.ler" },
+    { para: "/configuracoes", rotulo: "Configurações", icone: "⚒", acao: "configuracoes.editar" },
     { para: "/auditoria", rotulo: "Auditoria", icone: "🕮", acao: "auditoria.ler" },
   ] },
 ];
+
+/** Página inicial de cada perfil: analista abre a Entrada de turmas; orientação, o Acompanhamento das turmas. */
+const INICIO_POR_PERFIL: Record<string, string> = { analista_adm: "/entradas", orientador: "/turmas-acompanhamento" };
 
 /** Trabalho por semestre: escolhe-se o semestre; a versão só aparece quando há mais de uma (ex.: publicada + proposta). */
 function SeletorSemestre() {
@@ -234,7 +248,9 @@ export default function App() {
         {trocarSenha && <TrocarSenha fechar={() => setTrocarSenha(false)} />}
         <main key={unidade /* trocar a unidade recarrega a página com o novo filtro */}>
           <Routes>
-            <Route path="/" element={<Inicio />} />
+            <Route path="/" element={INICIO_POR_PERFIL[usuario.perfil] ? <Navigate to={INICIO_POR_PERFIL[usuario.perfil]} replace /> : <Inicio />} />
+            <Route path="/entradas" element={<EntradaTurmas />} />
+            <Route path="/turmas-acompanhamento" element={<AcompanhamentoTurmas />} />
             <Route path="/indicadores" element={<Navigate to="/acompanhamento" replace />} />
             <Route path="/acompanhamento" element={<Acompanhamento />} />
             <Route path="/consultas" element={<Consultas />} />

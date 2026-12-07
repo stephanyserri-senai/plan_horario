@@ -169,3 +169,21 @@ def aula(m: Mundo, db, turma, uc, d=SEG, periodo=0, n=2, instrutor=None, ambient
     from app.services.alocacao import DadosAula
     return DadosAula(turma_uc_id=m.tuc(db, turma, uc).id, data=d, periodo_inicio_id=m.periodos[periodo].id, num_periodos=n,
                      instrutor_id=instrutor.id if instrutor else None, ambiente_id=ambiente.id if ambiente else None, grupo=grupo, **kw)
+
+
+@pytest.fixture
+def hoje_fixo(monkeypatch):
+    """Fixa o "hoje" em 03/11/2026 (meio do semestre de teste) nos módulos indicados, para os testes não dependerem do relógio."""
+    from datetime import date as _date
+
+    class _Data(_date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 11, 3)
+
+    def aplicar(*modulos):
+        for mod in modulos:
+            monkeypatch.setattr(mod, "date", _Data)
+            if hasattr(mod, "hoje") and callable(mod.hoje) and mod.__name__.endswith("substituicao"):
+                monkeypatch.setattr(mod, "hoje", lambda: _Data(2026, 11, 3))
+    return aplicar

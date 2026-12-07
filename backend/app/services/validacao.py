@@ -448,7 +448,8 @@ def validar_aula(b: BaseDados, a: AulaProposta, ignorar: set[int] | None = None)
         add(BLOQUEIO, "TURMA_FORA_TURNO", f"Horário {a.inicio:%H:%M}–{a.fim:%H:%M} fora do turno {turno.nome} da turma ({turno.hora_inicio:%H:%M}–{turno.hora_fim:%H:%M}).")
 
     # --- turno inteiro: a UC ocupa todas as aulas do turno no dia, salvo no fechamento da carga horária
-    regras = b.regras()
+    from app.services.regras_aula import regras_da_turma
+    regras = b._memo(("regras_turma", turma.id), lambda: regras_da_turma(b.db, turma, b.regras()))
     per_turno = b.periodos_turno(turma.turno_id, dia) if regras.get("turno_inteiro") else []
     if per_turno:  # turno inteiro = o bloco contínuo em que a aula começa (PFP: manhã 08–12 ou tarde 13–17)
         from app.services.regras_aula import bloco_da_hora

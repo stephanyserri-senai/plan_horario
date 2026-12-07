@@ -1353,3 +1353,44 @@ thead .ag-amb { z-index: 3; }
 .cur-inst { display: grid; gap: 3px; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 10px; background: var(--superficie);
   color: inherit; text-decoration: none; }
 .cur-inst:hover { border-color: var(--primaria, #1f4e79); }
+
+/* workflow de entrada de turmas */
+.wf-resumo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.wf-etapa-chip { border: 1px solid var(--borda); border-radius: 999px; padding: 3px 10px; background: var(--superficie); font-size: .85rem; }
+.wf-canceladas { margin-left: auto; font-size: .85rem; display: inline-flex; gap: 6px; align-items: center; }
+.wf-quadro { display: grid; gap: 10px; overflow-x: auto; align-items: start; }
+.wf-coluna { background: var(--fundo, #f4f6fa); border: 1px solid var(--borda); border-radius: 12px; padding: 8px; display: grid; gap: 8px; min-width: 240px; }
+.wf-coluna h3 { margin: 0; font-size: .95rem; }
+.wf-coluna.t-solicitada { border-top: 4px solid #8a94a6; } .wf-coluna.t-em_analise { border-top: 4px solid #2f6fab; }
+.wf-coluna.t-aguardando_confirmacao { border-top: 4px solid #d9822b; } .wf-coluna.t-confirmada { border-top: 4px solid #1e7d4f; }
+.wf-coluna.t-cancelada { border-top: 4px solid var(--erro); opacity: .8; }
+.wf-card { background: var(--superficie); border: 1px solid var(--borda); border-radius: 10px; padding: 8px 10px; display: grid; gap: 3px; cursor: pointer; }
+.wf-card:hover, .wf-card:focus-visible { border-color: var(--primaria, #1f4e79); }
+.wf-acoes { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.wf-vazio { font-size: .85rem; margin: 4px; }
+.wf-hist ul { margin: 4px 0 0; padding-left: 18px; }
+/* acompanhamento das turmas (orientação) */
+.at-cal { display: grid; grid-template-columns: minmax(200px, 260px) 1fr; gap: 12px; align-items: start; }
+@media (max-width: 800px) { .at-cal { grid-template-columns: 1fr; } }
+.at-turmas { display: grid; gap: 6px; max-height: 75vh; overflow: auto; }
+.at-turmas input { width: 100%; }
+.at-turma { width: 100%; text-align: left; border: 1px solid transparent; background: none; padding: 5px 8px; border-radius: 8px; cursor: pointer; font-size: .85rem; }
+.at-turma:hover { background: var(--fundo, #f4f6fa); } .at-turma.on { border-color: var(--primaria, #1f4e79); font-weight: 700; }
+.at-mes { display: grid; gap: 8px; }
+.at-cab { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.at-nav { display: inline-flex; gap: 8px; align-items: center; } .cap { text-transform: capitalize; }
+.at-acoes-cab { display: inline-flex; gap: 10px; align-items: center; }
+.at-legenda { display: flex; flex-wrap: wrap; gap: 6px; font-size: .78rem; } .at-legenda span { padding: 2px 8px; border-radius: 6px; }
+.at-grade { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.at-grade th { font-size: .8rem; padding: 4px; }
+.at-grade td { border: 1px solid var(--borda); vertical-align: top; height: 86px; padding: 3px; cursor: pointer; overflow: hidden; }
+.at-grade td.vazio { background: transparent; cursor: default; border-color: transparent; }
+.at-dia { font-weight: 700; font-size: .85rem; display: block; }
+.at-aulas, .at-exc { display: block; font-size: .72rem; } .at-exc { color: var(--erro); }
+.at-ent { display: block; width: 100%; text-align: left; border: 0; border-radius: 5px; padding: 1px 5px; margin-top: 2px; font-size: .72rem; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+span.at-ent { display: inline-block; width: auto; }
+.at-ent.st-cancelada { text-decoration: line-through; opacity: .6; }
+.ag-t-letivo { background: var(--superficie); } .ag-t-nao { background: #eceff3; color: #6b7380; }
+.ag-t-sem { background: #f6d5d5; } .ag-t-extra { background: #d4efdf; } .ag-t-conselho { background: #e3dcf5; } .ag-t-acao { background: #fdebd0; }
+.at-lista li { padding: 3px 0; font-size: .88rem; }

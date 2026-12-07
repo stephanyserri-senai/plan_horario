@@ -67,6 +67,8 @@ BEGIN
     || CASE WHEN to_regclass('public.solicitacoes_impressao') IS NOT NULL THEN ', solicitacoes_impressao' ELSE '' END
     || CASE WHEN to_regclass('public.agendamentos_ambiente') IS NOT NULL THEN ', agendamentos_ambiente' ELSE '' END
     || CASE WHEN to_regclass('public.solicitacoes_diarias') IS NOT NULL THEN ', solicitacoes_diarias' ELSE '' END
+    || CASE WHEN to_regclass('public.agenda_turma') IS NOT NULL THEN ', agenda_turma' ELSE '' END
+    || CASE WHEN to_regclass('public.entradas_turma') IS NOT NULL THEN ', entradas_turma' ELSE '' END
     || ' RESTART IDENTITY';
   -- instrutores: DELETE (a tabela de usuários, que é mantida, aponta para ela)
   DELETE FROM instrutores;

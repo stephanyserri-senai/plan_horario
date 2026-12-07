@@ -167,3 +167,10 @@ echo "Gerado backend/sql/atualizacao_0027.sql"
   ALEMBIC_DATABASE_URL="postgresql+psycopg://usuario:senha@host/banco" python -m alembic upgrade 0027:0028 --sql
 } > sql/atualizacao_0028.sql
 echo "Gerado backend/sql/atualizacao_0028.sql"
+{
+  echo "-- Atualização 0028 -> 0029: workflow de entrada de turmas, calendário/ações da turma, hora-relógio por curso,"
+  echo "-- parte teórica/prática da aula e os perfis analista administrativo e orientação. Nada é apagado."
+  echo "-- Cole no SQL Editor do Supabase e clique em Run."
+  ALEMBIC_DATABASE_URL="postgresql+psycopg://usuario:senha@host/banco" python -m alembic upgrade 0028:0029 --sql
+} > sql/atualizacao_0029.sql
+echo "Gerado backend/sql/atualizacao_0029.sql"

@@ -104,7 +104,9 @@ def test_mensalista_nao_tem_termo_e_ocupacao_pelo_contrato(db, mundo):
     assert li["carga_h"] == 40.0  # horista ou mensalista: a ocupação é medida sobre o contrato
 
 
-def test_quadro_uma_linha_por_instrutor_e_api_dos_termos(db, mundo):
+def test_quadro_uma_linha_por_instrutor_e_api_dos_termos(db, mundo, hoje_fixo):
+    from app.services import termos
+    hoje_fixo(termos)
     m = mundo
     _horista(db, m)
     c = TestClient(app)

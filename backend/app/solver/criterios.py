@@ -14,6 +14,7 @@ validação central).
 CRITERIOS = {
     "demanda_nao_atendida": ("encontros semanais não alocados", "Demanda não atendida (somente no modo parcial)", 1000.0),
     "prazos": ("encontros não alocados × urgência", "Priorizar UCs com prazo de conclusão mais próximo", 200.0),
+    "maior_carga": ("encontros não alocados × carga relativa da UC", "Distribuir primeiro as UCs com maior carga horária", 150.0),
     "janelas_instrutores": ("períodos vagos/semana", "Minimizar janelas entre aulas dos instrutores", 10.0),
     "janelas_turmas": ("períodos vagos/semana", "Minimizar janelas entre aulas das turmas", 15.0),
     "ocupacao_inadequada": ("% de capacidade ociosa por encontro", "Maximizar ocupação adequada dos ambientes", 0.2),

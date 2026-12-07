@@ -32,6 +32,10 @@ class Contexto:
         if acao not in self.acoes:
             raise AcessoNegado(f"Seu perfil ({self.usuario.perfil}) não possui a permissão '{acao}'.")
 
+    def exigir_algum(self, *acoes: str):
+        if not any(a in self.acoes for a in acoes):
+            raise AcessoNegado(f"Seu perfil ({self.usuario.perfil}) não possui nenhuma destas permissões: {', '.join(acoes)}.")
+
     def acessa_unidade(self, unidade_id: int | None) -> bool:
         return self.unidades is None or unidade_id is None or unidade_id in self.unidades
 

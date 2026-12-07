@@ -90,6 +90,7 @@ class AtividadeS:
     data_fim: int
     prioridade: int = 3
     urgencia: float = 0.0  # 0..1 (1 = prazo mais apertado)
+    carga_rel: float = 0.0  # 0..1: carga presencial da UC em relação à maior do lote (maior carga = distribuída primeiro)
     aceita_convencional: bool = True
     recursos_moveis: dict[str, dict[str, int]] = field(default_factory=dict)  # ambiente_id(str) -> {tipo: qtd}
     anteriores: list[OpcaoAnterior] = field(default_factory=list)  # padrão vigente (minimizar mudanças)

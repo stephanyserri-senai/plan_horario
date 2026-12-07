@@ -59,6 +59,9 @@ MODELOS: dict[str, dict] = {
             ("Carga horária EaD (h)", False, "Horas a distância (0 se não houver). Com a total e uma das parcelas, a outra é calculada.", None, 12, 8, 80),
             ("Carga horária presencial (h)", False, "Horas presenciais (0 em UC totalmente EaD). Só estas viram aulas, salas e agenda do instrutor.",
              None, 12, 16, 0),
+            ("Carga horária teórica (h)", False, "Opcional (ex.: SESI Novo Ensino Médio): parte TEÓRICA da presencial — em sala comum.", None, 12, "", ""),
+            ("Carga horária prática (h)", False, "Opcional: parte PRÁTICA da presencial — no laboratório/oficina do 'Tipo de sala exigido'. "
+             "Teórica + prática = presencial.", None, 12, "", ""),
         ],
     },
     "ambientes": {

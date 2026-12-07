@@ -98,7 +98,7 @@ def _turma(db: Session, ctx: Contexto, turma_id) -> Turma:
 @router.post("/epis-turmas")
 def incluir_na_turma(dados: dict = Body(...), db: Session = Depends(get_db), ctx: Contexto = Depends(get_contexto)):
     """Inclusão manual de um EPI numa turma (além dos que vêm do curso)."""
-    ctx.exigir("cadastros.editar")
+    ctx.exigir_algum("cadastros.editar", "turmas.acompanhar")
     t = _turma(db, ctx, dados.get("turma_id"))
     e = epis.incluir_avulso(db, ctx, t, dados)
     db.commit()
@@ -107,7 +107,7 @@ def incluir_na_turma(dados: dict = Body(...), db: Session = Depends(get_db), ctx
 
 @router.delete("/epis-turmas/{eid}")
 def excluir_da_turma(eid: int, db: Session = Depends(get_db), ctx: Contexto = Depends(get_contexto)):
-    ctx.exigir("cadastros.editar")
+    ctx.exigir_algum("cadastros.editar", "turmas.acompanhar")
     e = db.get(EpiTurma, eid)
     if e is None:
         raise NaoEncontrado("EPI da turma não encontrado.")
@@ -119,7 +119,7 @@ def excluir_da_turma(eid: int, db: Session = Depends(get_db), ctx: Contexto = De
 
 @router.put("/epis-turmas/{eid}")
 def marcar(eid: int, dados: dict = Body(...), db: Session = Depends(get_db), ctx: Contexto = Depends(get_contexto)):
-    ctx.exigir("cadastros.editar")
+    ctx.exigir_algum("cadastros.editar", "turmas.acompanhar")
     e = db.get(EpiTurma, eid)
     t = db.get(Turma, e.turma_id) if e else None
     if t is None or (ctx.unidades is not None and t.unidade_id not in ctx.unidades):

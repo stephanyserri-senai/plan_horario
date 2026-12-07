@@ -162,3 +162,13 @@ def completar_registro(uc) -> None:
     uc.carga_horaria_ead, uc.carga_horaria_presencial = int(e), int(p)
     if uc.modalidade not in MODALIDADES_UC or (uc.modalidade != modalidade_das_cargas(e, p)):
         uc.modalidade = modalidade_das_cargas(e, p)
+
+
+def partes_presenciais(uc) -> list[tuple[str | None, float]]:
+    """A carga presencial dividida em TEÓRICA (sala comum) e PRÁTICA (laboratório/oficina da UC) quando a UC informa as duas
+    (ex.: SESI Novo Ensino Médio, itinerário V); senão, uma parte só."""
+    pres = ch_presencial(uc)
+    t, p = getattr(uc, "ch_teorica", None), getattr(uc, "ch_pratica", None)
+    if t and p and int(t) > 0 and int(p) > 0 and abs(int(t) + int(p) - pres) < 1e-6:
+        return [("teorica", float(t)), ("pratica", float(p))]
+    return [(None, pres)]

@@ -330,7 +330,7 @@ def linhas_cadastro(db: Session, tipo: str, unidades=None) -> list[list]:
                                 u.carga_horaria_total, u.encontros_semanais, "; ".join(t.nome for t in u.tipos_ambiente), u.sequencia, "; ".join(pre),
                                 u.certificacao_exigida, "Transversal" if u.categoria == "transversal" else "Técnica",
                                 {"ead": "EAD", "semipresencial": "semipresencial"}.get(u.modalidade, "presencial"),
-                                u.carga_horaria_ead, u.carga_horaria_presencial])
+                                u.carga_horaria_ead, u.carga_horaria_presencial, u.ch_teorica, u.ch_pratica])
     elif tipo == "ambientes":
         tipos = {t.id: t for t in db.scalars(select(TipoAmbiente))}
         q = select(Ambiente).where(Ambiente.ativo.is_(True)).order_by(Ambiente.codigo)

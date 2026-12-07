@@ -34,7 +34,7 @@ ENTIDADES: dict[str, dict] = {
                   "busca": ["motivo", "tipo"], "opcoes": {"alvo_tipo": ["instrutor", "ambiente", "turma", "unidade", "recurso"],
                                                           "tipo": ["indisponibilidade", "planejamento", "projeto", "manutencao", "atividade_administrativa", "atividade_pedagogica", "evento", "afastamento"]}},
     "cursos": {"model": Curso, "rotulo": "Cursos", "grupo": "Acadêmico", "label": "{codigo} – {nome}", "busca": ["codigo", "nome", "eixo_tecnologico"],
-               "unidade_col": "unidade_id", "obrigatorios": ["area_id"]},
+               "unidade_col": "unidade_id", "obrigatorios": ["area_id"], "opcoes": {"contagem_aula": ["relogio", "hora_aula"]}},
     "matrizes": {"model": MatrizCurricular, "rotulo": "Matrizes curriculares", "grupo": "Acadêmico", "label": "{versao}", "busca": ["versao"],
                  "opcoes": {"situacao": ["rascunho", "vigente", "encerrada"]}},
     "ucs": {"model": UnidadeCurricular, "rotulo": "Unidades curriculares", "grupo": "Acadêmico", "label": "{codigo} – {nome}",
@@ -81,6 +81,7 @@ TIPOS_OFERTA = [
     {"valor": "EMP", "rotulo": "EMP – Turma para empresa"},
     {"valor": "QUA", "rotulo": "QUA – Qualificação profissional"},
     {"valor": "PFP", "rotulo": "PFP – Manhã e tarde (08–12 e 13–17)"},
+    {"valor": "NEM", "rotulo": "NEM – SESI Novo Ensino Médio (itinerário V: formação técnica e profissional)"},
     {"valor": "APE", "rotulo": "APE – Aperfeiçoamento"},
     {"valor": "ESP", "rotulo": "ESP – Especialização técnica"},
 ]
@@ -101,27 +102,34 @@ PUBLICOS_VERSAO = [
 # preenchido automaticamente a partir de outro cadastro (não aparece). Entidades sem entrada
 # mostram todos os campos.
 FORMULARIOS: dict[str, dict] = {
-    "cursos": {"principais": ["codigo", "nome", "area_id", "modalidade", "tipo", "carga_horaria_total", "preve_ead"],
+    "cursos": {"principais": ["codigo", "nome", "area_id", "modalidade", "tipo", "carga_horaria_total", "preve_ead", "contagem_aula"],
                "avancados": ["situacao", "turnos_possiveis"],
-               "rotulos": {"codigo": "Sigla do curso (ex.: ELT)", "area_id": "Área", "tipo": "Tipo de curso", "preve_ead": "O curso prevê UCs EAD?"},
-               "ajuda": {"preve_ead": "Marque se a matriz tem UCs a distância: só assim a UC pode ser marcada como EAD (fica fora da grade).",
+               "rotulos": {"codigo": "Sigla do curso (ex.: ELT)", "area_id": "Área", "tipo": "Tipo de curso", "preve_ead": "O curso prevê UCs EAD?",
+                           "contagem_aula": "Contagem das aulas"},
+               "ajuda": {"contagem_aula": "Vazio = padrão da instituição (minutos reais: 55 min de dia, 50 à noite). hora_aula = hora-relógio: "
+                                          "cada aula vale 1 h na carga horária. relogio = minutos reais mesmo se o padrão mudar.",
+                         "preve_ead": "Marque se a matriz tem UCs a distância: só assim a UC pode ser marcada como EAD (fica fora da grade).",
                          "codigo": "Usada no código das turmas: tipo de oferta + sigla + número = HTC-ELT-12.",
                          "area_id": "A unidade é a da área."}},
     "matrizes": {"principais": ["curso_id", "versao", "tipo_oferta", "vigencia_inicio", "situacao"], "avancados": ["matriz_origem_id"],
                  "rotulos": {"tipo_oferta": "Público / versão do curso (ex.: PAGANTE, SEDU, AIT)"},
                  "ajuda": {"tipo_oferta": "O curso tem uma sigla só (ex.: ELT); cada público com currículo próprio — PAGANTE, SEDU, AIT… — é uma "
                                           "versão. Vazio = vale para todos."}},
-    "ucs": {"principais": ["matriz_id", "codigo", "nome", "carga_horaria_total", "carga_horaria_ead", "carga_horaria_presencial", "modalidade", "categoria", "encontros_semanais", "tipos_ambiente_ids", "sequencia", "certificacao_exigida"],
-            "avancados": ["modulo", "ch_teorica", "ch_pratica", "capacidade_min", "capacidade_max", "divide_grupos", "prioridade", "competencias", "restricoes_pedagogicas"],
+    "ucs": {"principais": ["matriz_id", "codigo", "nome", "carga_horaria_total", "carga_horaria_ead", "carga_horaria_presencial", "ch_teorica", "ch_pratica",
+                           "modalidade", "categoria", "encontros_semanais", "tipos_ambiente_ids", "sequencia", "certificacao_exigida"],
+            "avancados": ["modulo", "capacidade_min", "capacidade_max", "divide_grupos", "prioridade", "competencias", "restricoes_pedagogicas"],
             "rotulos": {"encontros_semanais": "Dias de aula por semana", "sequencia": "Ordem na matriz", "certificacao_exigida": "Certificação exigida do instrutor",
                         "categoria": "Categoria da UC", "modalidade": "Modalidade da UC",
                         "carga_horaria_total": "Carga horária TOTAL (h)", "carga_horaria_ead": "Carga horária EaD (h)",
-                        "carga_horaria_presencial": "Carga horária presencial (h)"},
+                        "carga_horaria_presencial": "Carga horária presencial (h)", "ch_teorica": "Presencial teórica (h) — sala comum",
+                        "ch_pratica": "Presencial prática (h) — laboratório/oficina"},
             "ajuda": {"carga_horaria_total": "Carga do aluno, em horas: EaD + presencial. Só a PRESENCIAL vira aula (55 min de dia, 50 à noite; "
                                                "cada dia de aula ocupa o turno inteiro, 4 aulas; o que falta vira outra aula).",
                       "carga_horaria_ead": "Horas a distância (0 se não houver). Não ocupam sala nem a agenda do instrutor; tutoria ou encontro "
                                            "remoto vai na agenda do instrutor como atividade própria (EAD).",
                       "carga_horaria_presencial": "Horas presenciais: viram aulas, salas e agenda. Total = EaD + presencial (preencha uma, a outra é calculada).",
+                      "ch_pratica": "Opcional (ex.: SESI Novo Ensino Médio, itinerário V): teórica + prática = presencial. A prática vai para o "
+                                    "laboratório/oficina exigido pela UC; a teórica, para qualquer sala comum.",
                       "modalidade": "Presencial, EAD (presencial = 0) ou semipresencial — sai das cargas; difere da modalidade do curso. "
                                     "EaD só em curso que prevê EAD.",
                       "categoria": "Transversal: qualquer instrutor pode dar (não precisa marcar no perfil). Técnica: só os instrutores que "

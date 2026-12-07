@@ -183,6 +183,8 @@ class Curso(TimestampMixin, Base):
     area_id: Mapped[int | None] = mapped_column(ForeignKey("areas.id"), index=True)
     turnos_possiveis: Mapped[str | None] = mapped_column(String(200))
     dispensa_epi: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))  # curso que não exige EPI
+    # contagem das aulas do curso: vazio = padrão da instituição; "hora_aula" = cada aula vale 1 h (hora-relógio); "relogio" = 55/50 min
+    contagem_aula: Mapped[str | None] = mapped_column(String(12))
     preve_ead: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))  # o curso tem UCs a distância
     situacao: Mapped[str] = mapped_column(String(20), default="ativo")
     ativo: Mapped[bool] = mapped_column(Boolean, default=True)

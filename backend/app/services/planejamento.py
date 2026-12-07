@@ -32,11 +32,11 @@ from app.services.carga_uc import ch_presencial
 from app.services.calendario import minutos
 
 
-def minutos_por_periodo(db: Session, unidade_id: int, turno_id: int | None = None) -> float:
+def minutos_por_periodo(db: Session, unidade_id: int, turno_id: int | None = None, curso_id: int | None = None) -> float:
     """Carga horária (minutos) que uma aula/período vale: 60 em hora-aula; senão, a duração média das aulas do turno
     (55 min de dia, 50 à noite) ou, sem turno, da unidade."""
-    from app.services.regras_aula import hora_aula, regras_aula
-    if hora_aula(regras_aula(db)):
+    from app.services.regras_aula import hora_aula, regras_do_curso
+    if hora_aula(regras_do_curso(db, curso_id)):
         return 60.0
     q = select(PeriodoHorario).where(PeriodoHorario.unidade_id == unidade_id, PeriodoHorario.ativo.is_(True), PeriodoHorario.excepcional.is_(False))
     ps = db.scalars(q.where(PeriodoHorario.turno_id == turno_id)).all() if turno_id else []
@@ -69,7 +69,7 @@ def area_da_turma(db: Session, turma) -> int | None:
 # o TÉCNICO, em todas as modalidades. O tipo de oferta vem do prefixo do código da turma (HTC-ELT-12);
 # sem prefixo conhecido, vale o tipo do curso.
 OFERTAS_BASICAS = {"AIB", "QUA"}
-OFERTAS_TECNICAS = {"HTC", "AIT", "ESP"}
+OFERTAS_TECNICAS = {"HTC", "AIT", "ESP", "NEM"}
 NIVEIS_INSTRUTOR = {"basico": "Básico (AIB e qualificações)", "tecnico": "Técnico (todas as modalidades)"}
 
 
@@ -158,12 +158,14 @@ def mensalistas_primeiro(lista: list[dict]) -> list[dict]:
     return sorted(lista, key=lambda x: (x.get("modalidade") == "horista", x.get("nivel") == "parcial", x["nome"]))
 
 
-def ambientes_compativeis(db: Session, uc: UnidadeCurricular, turma: Turma, grupo_dividido: bool = False) -> list[dict]:
+def ambientes_compativeis(db: Session, uc: UnidadeCurricular, turma: Turma, grupo_dividido: bool = False,
+                          so_convencionais: bool = False) -> list[dict]:
     """Compatibilidade técnica (tipo + equipamentos fixos ou acervo móvel),
-    capacidade física e acessibilidade. Não basta ter vagas."""
-    tipos = {t.id for t in uc.tipos_ambiente}
+    capacidade física e acessibilidade. Não basta ter vagas. `so_convencionais`: parte teórica de UC com carga prática —
+    qualquer sala comum (não especializada), sem os equipamentos da prática."""
+    tipos = {t.id for t in uc.tipos_ambiente} if not so_convencionais else set()
     tamanho = turma.qtd_alunos if not grupo_dividido else math.ceil(turma.qtd_alunos / max(turma.num_grupos, 1))
-    reqs = db.scalars(select(UCRecurso).where(UCRecurso.uc_id == uc.id)).all()
+    reqs = db.scalars(select(UCRecurso).where(UCRecurso.uc_id == uc.id)).all() if not so_convencionais else []
     moveis = defaultdict(int)
     for r in db.scalars(select(Recurso).where(Recurso.unidade_id == turma.unidade_id, Recurso.movel.is_(True),
                                               Recurso.ativo.is_(True), Recurso.situacao == "disponivel")):
@@ -175,6 +177,8 @@ def ambientes_compativeis(db: Session, uc: UnidadeCurricular, turma: Turma, grup
                                                  Ambiente.situacao == "operacional")):
         if amb.tipo_ambiente_id in especializados and not recurso_atende(db, amb, area_turma):
             continue  # laboratório especializado que não atende a área da turma
+        if so_convencionais and amb.tipo_ambiente_id in especializados:
+            continue  # parte teórica: sala comum
         if tipos and amb.tipo_ambiente_id not in tipos:
             continue
         if tamanho > amb.capacidade_fisica:
@@ -224,7 +228,7 @@ def situacao_carga_horaria(db: Session, cenario_id: int | None, tuc: TurmaUC) ->
                     programada_min += m
     total_h = ch_presencial(uc)  # o que vira aula: só a carga presencial
     restante_h = max(total_h - (realizada_min + programada_min) / 60, 0)
-    mpp = minutos_por_periodo(db, turma.unidade_id, turma.turno_id)
+    mpp = minutos_por_periodo(db, turma.unidade_id, turma.turno_id, turma.curso_id)
     horas_encontro = periodos_por_encontro(db, turma, uc) * mpp / 60
     encontros_necessarios = math.ceil(restante_h / horas_encontro - 1e-9) if horas_encontro else 0
     prereqs = db.scalars(select(UnidadeCurricular.codigo).join(UCPrerequisito, UCPrerequisito.prerequisito_id == UnidadeCurricular.id)

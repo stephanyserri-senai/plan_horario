@@ -76,8 +76,20 @@ class Calendarios:
             return False, "dia da semana não letivo no calendário"
         return True, None
 
+    def aulas_extras(self, turma_id: int) -> set[date]:
+        """Dias de aula extra (reposição) do calendário próprio da turma."""
+        chave = ("extra", turma_id)
+        if chave not in self._exc:
+            from app.models import AgendaTurma
+            self._exc[chave] = set(self.db.scalars(select(AgendaTurma.data).where(
+                AgendaTurma.turma_id == turma_id, AgendaTurma.tipo == "aula_extra", AgendaTurma.status != "cancelada")))
+        return self._exc[chave]
+
     def dia_letivo(self, turma: Turma, d: date) -> tuple[bool, str | None]:
-        """Retorna (é letivo, motivo quando não é)."""
+        """Retorna (é letivo, motivo quando não é). Aula extra no calendário da turma torna o dia letivo para ela;
+        dia sem aula da turma vira bloqueio da turma (agenda_turma), conferido pela validação central."""
+        if turma.id and d in self.aulas_extras(turma.id):
+            return True, None
         cal = self.calendario_da_turma(turma)
         if cal is None:
             # Sem calendário cadastrado: considera apenas os dias da semana da turma.

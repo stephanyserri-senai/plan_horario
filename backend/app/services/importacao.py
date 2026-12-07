@@ -244,6 +244,8 @@ SPECS: dict[str, dict] = {
         "carga_ead": ("bruto", False, ["carga_horaria_ead_h", "carga_horaria_ead", "ch_ead", "carga_ead_h", "horas_ead"]),
         "carga_presencial": ("bruto", False, ["carga_horaria_presencial_h", "carga_horaria_presencial", "ch_presencial", "carga_presencial_h",
                                                "horas_presenciais"]),
+        "carga_teorica": ("bruto", False, ["carga_horaria_teorica_h", "carga_horaria_teorica", "ch_teorica", "carga_teorica_h"]),
+        "carga_pratica": ("bruto", False, ["carga_horaria_pratica_h", "carga_horaria_pratica", "ch_pratica", "carga_pratica_h"]),
         "encontros_semanais": ("int", False, ["dias_de_aula_por_semana", "encontros_por_semana"]),
         "tipos_ambiente": ("str", False, ["tipo_de_sala_exigido", "tipos_de_ambiente"]), "sequencia": ("int", False, ["ordem_na_matriz"]),
         "prerequisitos": ("str", False, ["pre_requisitos_codigos_das_ucs", "pre_requisitos"]),
@@ -567,6 +569,20 @@ def _preparar_estrutura(db, r, v, E, A):
             d["carga_horaria_total"] = cg["carga_horaria_total"]
     except carga_uc.ErroCarga as e:
         E.append(str(e))
+    # presencial teórica + prática (ex.: SESI/NEM): prática no laboratório da UC, teórica em sala comum
+    if d.get("carga_horaria_presencial") is not None and (v.get("carga_teorica") is not None or v.get("carga_pratica") is not None):
+        try:
+            t = carga_uc.horas(v.get("carga_teorica"), "carga teórica")
+            pr = carga_uc.horas(v.get("carga_pratica"), "carga prática")
+            pres = d["carga_horaria_presencial"]
+            t = pres - pr if t is None else t
+            pr = pres - t if pr is None else pr
+            if t < 0 or pr < 0 or t + pr != pres:
+                E.append(f"teórica ({t:g} h) + prática ({pr:g} h) deve somar a presencial ({pres:g} h)")
+            else:
+                d["ch_teorica"], d["ch_pratica"] = int(t), int(pr)
+        except carga_uc.ErroCarga as e:
+            E.append(str(e))
     for k in ("sequencia", "certificacao_exigida"):
         if v.get(k) is not None:
             d[k] = v[k]

@@ -110,6 +110,17 @@ def catalogo() -> list[dict]:
           "Sábado não é usado por turmas da semana. A turma e a aula de sábado independem do horário de segunda a sexta: o instrutor "
           "informa à parte se dá aula no sábado (M, V, os dois ou nenhum), qualquer que seja o seu turno na semana.",
           ["cadastro de turmas", "gerador", "validação"], {"M": "09:00–13:00", "V": "14:00–18:00"})
+    regra("ENTRADA_TURMAS", "Turmas e dias", "obrigatoria", "Entrada de turmas só com confirmação",
+          "Toda nova turma nasce como uma demanda (empresa, SEDU, edital, comercial…) acompanhada pelo analista administrativo: "
+          "solicitada → em análise → aguardando confirmação → confirmada, ou cancelada com motivo. Só passa a aguardar "
+          "confirmação com curso (e versão, se houver mais de um público), unidade, turno, alunos, início, término e número da "
+          "turma; ao CONFIRMAR a turma é criada com as UCs da versão e só então entra no ciclo de programação (gerador).",
+          ["entrada de turmas", "cadastro de turmas", "gerador"])
+    regra("CALENDARIO_TURMA", "Turmas e dias", "obrigatoria", "Calendário da turma",
+          "Cada turma segue o calendário da unidade (feriados, recessos) e o seu próprio: dia sem aula (vira bloqueio da turma no "
+          "dia ou no horário; o gerador e a validação não põem aula), aula extra (torna o dia letivo para a turma, ex.: reposição) "
+          "e as ações da orientação — conselho de classe, reunião de pais, avaliação, visita técnica, entrega de EPI, evento — "
+          "com situação (planejada, realizada, cancelada) e encaminhamentos.", ["acompanhamento das turmas", "gerador", "validação"])
     regra("TURMA_PUBLICO", "Turmas e dias", "obrigatoria", "Público da turma (desenho curricular)",
           "Cada público — SEDU, pagante, aprendizagem, AIT… — tem o seu desenho curricular, mesmo no mesmo curso (mesma sigla). Ao "
           "cadastrar ou importar uma turma de curso com versões para mais de um público (e sem versão para todos), é obrigatório escolher o público; a turma "
@@ -152,6 +163,17 @@ def catalogo() -> list[dict]:
           "gerado de novo.", ["importação", "cadastro de UCs", "semestres"])
     # aulas
     regra("TURNOS", "Aulas e turnos", "obrigatoria", "Turnos oficiais", f"Turnos: {turnos}.", ["estrutura fixa"])
+    regra("MAIOR_CARGA_PRIMEIRO", "Aulas e turnos", "preferencia", "UC de maior carga horária primeiro",
+          "Na distribuição das aulas, entre UCs de mesma prioridade, as de maior carga horária presencial entram primeiro: o gerador "
+          "as ordena assim e, no modo parcial, deixar de alocar uma UC grande custa mais (critério “maior_carga”).", ["gerador"])
+    regra("HORA_RELOGIO_CURSO", "Aulas e turnos", "obrigatoria", "Hora-relógio por curso",
+          "Por padrão cada aula vale o tempo real (55 min de dia, 50 à noite). No cadastro do curso, “Contagem das aulas” = "
+          "hora_aula faz cada aula valer 1 h (hora-relógio) na carga horária das turmas desse curso; relogio força os minutos "
+          "reais. A contagem vale para o gerador, a criação de aulas e a validação.", ["cadastro de cursos", "gerador", "validação"])
+    regra("TEORICA_PRATICA", "Aulas e turnos", "obrigatoria", "Carga teórica e prática (ex.: SESI Novo Ensino Médio)",
+          "A UC pode dividir a carga presencial em teórica + prática (as duas somam a presencial), como nas turmas SESI do Novo "
+          "Ensino Médio, itinerário V (tipo de oferta NEM). A prática vai para o laboratório/oficina exigido pela UC e a teórica "
+          "para qualquer sala comum; o gerador controla as duas cargas em separado.", ["cadastro de UCs", "importação", "gerador"])
     regra("TURNO_INTEIRO", "Aulas e turnos", "obrigatoria", "Turno inteiro",
           f"Cada UC ocupa o turno inteiro do dia ({HORAS_POR_TURNO} aulas). Aula parcial só no fechamento da carga horária.",
           ["gerador", "validação"], {"aulas_por_turno": HORAS_POR_TURNO})
@@ -247,6 +269,10 @@ def catalogo() -> list[dict]:
           "dentro da capacidade do ambiente; o pedido já segura o horário. A supervisão confirma — vira bloqueio do ambiente, que o "
           "gerador e a validação respeitam — ou recusa com o motivo, e também agenda direto. Cancelar libera o ambiente.",
           ["portal", "supervisão", "validação", "gerador"])
+    regra("PERFIS_TURMAS", "Substituições e solicitações", "obrigatoria", "Perfis analista administrativo e orientação",
+          "Analista administrativo conduz o workflow de entrada de turmas (registrar demandas, alocar curso e datas, confirmar) e só "
+          "consulta o resto. Orientação acompanha as turmas: calendário da turma, conselhos de classe e demais ações e o controle de "
+          "EPIs das turmas; não altera a grade nem os cadastros.", ["usuários e permissões"])
     regra("DIARIAS", "Substituições e solicitações", "obrigatoria", "Diárias para eventos e projetos",
           "Quando um instrutor precisa de recursos extras para um evento ou projeto, a supervisão registra a solicitação de diárias: "
           "motivo (evento, projeto ou outro), local, período, número de diárias (inteiras ou meia diária, no máximo uma por dia do "

@@ -14,8 +14,8 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from app.services.regras_aula import limite_letivo_efetivo
-from app.services.carga_uc import ch_presencial
+from app.services.regras_aula import limite_letivo_efetivo, regras_da_turma
+from app.services.carga_uc import ch_presencial, partes_presenciais
 from app.core.config import get_settings
 from app.core.db import SessionLocal
 from app.models import (
@@ -160,6 +160,26 @@ def _simulacao_do_cenario(db: Session, cenario_id: int) -> int | None:
     return db.scalar(select(SimulacaoCapacidade.id).where(SimulacaoCapacidade.cenario_simulado_id == cenario_id))
 
 
+def _minutos_da_parte(db: Session, cenario_id: int, tuc: TurmaUC, grupo, parte: str, ignorar) -> tuple[int, int]:
+    """(realizados, programados) em minutos da parte teórica ou prática da turma × UC (aula sem parte = teórica)."""
+    q = select(Alocacao.status, Alocacao.minutos_aula).where(Alocacao.cenario_id == cenario_id, Alocacao.turma_uc_id == tuc.id,
+                                                            Alocacao.status != "cancelada")
+    if ignorar:
+        q = q.where(Alocacao.id.notin_(list(ignorar)))
+    if grupo is not None:
+        q = q.where((Alocacao.grupo == grupo) | Alocacao.grupo.is_(None))
+    q = q.where(Alocacao.parte == "pratica") if parte == "pratica" else q.where((Alocacao.parte == "teorica") | Alocacao.parte.is_(None))
+    real = prog = 0
+    for st, m in db.execute(q):
+        if st == "realizada":
+            real += m
+        else:
+            prog += m
+    if parte != "pratica":
+        real += int(float(tuc.ch_realizada or 0) * 60)
+    return real, prog
+
+
 def turma_ucs_do_escopo(db: Session, cenario: CenarioPlanejamento, escopo: dict) -> list[TurmaUC]:
     sim_id = _simulacao_do_cenario(db, cenario.id)
     q = select(TurmaUC).join(Turma).where(TurmaUC.ativo.is_(True), Turma.ativo.is_(True),
@@ -253,13 +273,19 @@ def montar_entrada(db: Session, cenario: CenarioPlanejamento, escopo: dict, peso
             if ja and any(i["id"] == ja for i in insts):
                 ja_tem[g] = ja
         ps_unidade = [p for p in periodos if p.unidade_id == turma.unidade_id and (not turma.turno_id or p.turno_id == turma.turno_id)]
-        mpp = (sum(credito_periodo(regras, p) for p in ps_unidade) / len(ps_unidade)) if ps_unidade else 50
+        regras_t = regras_da_turma(db, turma, regras)  # curso em hora-relógio: cada aula vale 1 h
+        mpp = (sum(credito_periodo(regras_t, p) for p in ps_unidade) / len(ps_unidade)) if ps_unidade else 50
         num_periodos = periodos_por_encontro(db, turma, uc)
         horas_encontro = num_periodos * mpp / 60
         semanas = max(((df - di).days + 1) / 7, 1 / 7)
-        for g in grupos:
-            realizados, programados = carga_horaria_minutos(b, tuc, g, ids_subst)
-            restante_h = (ch_presencial(uc) * 60 - realizados - programados) / 60
+        partes = partes_presenciais(uc)
+        ambs_teoria = ambientes_compativeis(db, uc, turma, dividir, so_convencionais=True) if len(partes) > 1 else []
+        for g, (parte, ch_parte) in [(g, p) for g in grupos for p in partes]:
+            if parte is None:
+                realizados, programados = carga_horaria_minutos(b, tuc, g, ids_subst)
+            else:  # carga teórica e prática controladas em separado (aulas sem parte contam como teóricas)
+                realizados, programados = _minutos_da_parte(db, cenario.id, tuc, g, parte, ids_subst)
+            restante_h = (ch_parte * 60 - realizados - programados) / 60
             if restante_h <= 0.01:
                 continue
             enc = min(uc.encontros_semanais, math.ceil(restante_h / horas_encontro - 1e-9))
@@ -270,26 +296,27 @@ def montar_entrada(db: Session, cenario: CenarioPlanejamento, escopo: dict, peso
                     meta["ajustes"].append(f"{turma.codigo}/{uc.codigo}{f' G{g}' if g else ''}: encontros semanais ampliados de {enc} para {novo} para cumprir o prazo de {df:%d/%m/%Y}.")
                     enc = novo
             urg = min(1.0, (restante_h / (horas_encontro * enc)) / semanas)
-            chave = f"{tuc.id}-{g or 0}"
+            chave = f"{tuc.id}-{g or 0}" + (f"-{parte[0].upper()}" if parte else "")
+            ambs_parte = ambs_teoria if parte == "teorica" else ambs
             anteriores_cen = [a for a in substituir if a.turma_uc_id == tuc.id and (g is None or a.grupo == g)]
             anteriores_pub = []
             if publicado:
                 anteriores_pub = db.scalars(select(Alocacao).where(Alocacao.cenario_id == publicado.id, Alocacao.turma_uc_id == tuc.id,
                                                                    Alocacao.status == "programada", Alocacao.grupo.is_(g) if g is None else Alocacao.grupo == g)).all()
-            recm = {str(a["id"]): a["requer_recursos_moveis"] for a in ambs if a["requer_recursos_moveis"]}
+            recm = {str(a["id"]): a["requer_recursos_moveis"] for a in ambs_parte if a["requer_recursos_moveis"]}
             at = AtividadeS(
                 chave=chave, turma_id=turma.id, turma_uc_id=tuc.id, uc_id=uc.id, grupo=g, grupos=list(TODOS_GRUPOS) if g is None else [g],
                 unidade_id=turma.unidade_id, turno_id=turma.turno_id, dias_permitidos=[d for d in (turma.dias_possiveis or []) if d not in (turma.dias_ead or [])],
-                num_periodos=num_periodos, encontros=enc, instrutores=[ja_tem[g]] if g in ja_tem else [i["id"] for i in insts], ambientes=[a["id"] for a in ambs],
+                num_periodos=num_periodos, encontros=enc, instrutores=[ja_tem[g]] if g in ja_tem else [i["id"] for i in insts], ambientes=[a["id"] for a in ambs_parte],
                 tamanho=turma.qtd_alunos if g is None else math.ceil(turma.qtd_alunos / turma.num_grupos),
                 data_ini=di.toordinal(), data_fim=df.toordinal(), prioridade=min(turma.prioridade, uc.prioridade), urgencia=round(urg, 3),
-                aceita_convencional=any(not t.especializado for t in uc.tipos_ambiente) or not uc.tipos_ambiente,
+                aceita_convencional=parte == "teorica" or any(not t.especializado for t in uc.tipos_ambiente) or not uc.tipos_ambiente,
                 recursos_moveis=recm, anteriores=_padroes(anteriores_pub, periodo_da_aula)[:enc],
                 preservar=_padroes(anteriores_cen, periodo_da_aula)[:enc],
-                descricao=f"{turma.codigo} – {uc.codigo} {uc.nome}{f' (grupo {g})' if g else ''}",
+                descricao=f"{turma.codigo} – {uc.codigo} {uc.nome}{f' (grupo {g})' if g else ''}{f' — {parte}' if parte else ''}",
             )
             atividades.append(at)
-            meta["atividades"][chave] = {"turma_uc_id": tuc.id, "grupo": g, "restante_min": round(restante_h * 60), "data_ini": di.isoformat(),
+            meta["atividades"][chave] = {"turma_uc_id": tuc.id, "grupo": g, "parte": parte, "restante_min": round(restante_h * 60), "data_ini": di.isoformat(),
                                          "turno_id": turma.turno_id,
                                          "data_fim": df.isoformat(), "descricao": at.descricao}
             instr_ids.update(at.instrutores)
@@ -371,6 +398,13 @@ def montar_entrada(db: Session, cenario: CenarioPlanejamento, escopo: dict, peso
     desl = {f"{min(d.origem_id, d.destino_id)}:{max(d.origem_id, d.destino_id)}": d.minutos
             for d in db.scalars(select(DeslocamentoUnidade).where(DeslocamentoUnidade.ativo.is_(True)))}
     s = get_settings()
+    # UCs de maior carga horária presencial são distribuídas primeiro (critério "maior_carga" e ordem de entrada)
+    carga_uc_h = {u.id: ch_presencial(u) for u in db.scalars(select(UnidadeCurricular).where(
+        UnidadeCurricular.id.in_({a.uc_id for a in atividades})))} if atividades else {}
+    maior = max(carga_uc_h.values(), default=0) or 1
+    for a in atividades:
+        a.carga_rel = round(carga_uc_h.get(a.uc_id, 0) / maior, 3)
+    atividades.sort(key=lambda a: (a.prioridade, -a.carga_rel))
     entrada = EntradaSolver(slots=slots, instrutores=instrutores, ambientes=ambientes, atividades=atividades, fixas=fixas,
                             acervo_movel=dict(acervo), deslocamentos=desl, pesos=pesos, modo=modo, limite_tempo_s=limite_s,
                             threads=s.solver_threads)
@@ -412,6 +446,7 @@ def aplicar_resultado(db: Session, ctx, cenario: CenarioPlanejamento, saida: Sai
         por_ativ[a.chave].append(a)
     periodos = {p.id: p for p in db.scalars(select(PeriodoHorario))}
     regras = regras_aula(db)
+    regras_turma: dict = {}
     criadas, puladas, riscos = 0, [], []
     parciais = []  # aulas de fechamento de carga horária (turno incompleto)
     for chave, atribs in por_ativ.items():
@@ -448,15 +483,18 @@ def aplicar_resultado(db: Session, ctx, cenario: CenarioPlanejamento, saida: Sai
                 fim = ini + timedelta(minutes=at.fim - at.ini)
                 mins = at.minutos
                 parcial = False
-                if restante < at.minutos:
+                regras_t = regras_turma.setdefault(turma.id, regras_da_turma(db, turma, regras))
+                if regras_t.get("contagem") != regras.get("contagem"):
+                    mins = credito_bloco(regras_t, [periodos[i] for i in at.slot_ids])
+                if restante < mins:
                     # fechamento da carga horária: só as aulas necessárias; o resto do turno fica livre
                     bloco = [periodos[i] for i in at.slot_ids]
-                    n = periodos_para_fechar(regras, restante, bloco)
-                    if credito_bloco(regras, bloco[:n]) > restante and n > 1:
+                    n = periodos_para_fechar(regras_t, restante, bloco)
+                    if credito_bloco(regras_t, bloco[:n]) > restante and n > 1:
                         n -= 1  # contagem por minutos reais: não exceder a carga
                     bloco = bloco[:n]
                     fim = combinar(d, bloco[-1].hora_fim)
-                    mins = credito_bloco(regras, bloco)
+                    mins = credito_bloco(regras_t, bloco)
                     parcial = n < len(at.slot_ids)
                 amb = amb_cache.setdefault(at.ambiente_id, db.get(Ambiente, at.ambiente_id) if at.ambiente_id else None)
                 faltantes = {}
@@ -481,7 +519,7 @@ def aplicar_resultado(db: Session, ctx, cenario: CenarioPlanejamento, saida: Sai
                 al = Alocacao(cenario_id=cenario.id, atividade_id=atividades_db[(at.dia, at.ini)].id, turma_uc_id=tuc.id, turma_id=turma.id,
                               uc_id=tuc.uc_id, grupo=g, grupos=list(TODOS_GRUPOS) if g is None else [g], instrutor_id=at.instrutor_id,
                               ambiente_id=at.ambiente_id, data=d, inicio=ini, fim=fim, fim_ambiente=fim + prep, minutos_aula=mins,
-                              origem="solver", status="programada", criado_por_id=getattr(ctx, "id", None))
+                              origem="solver", status="programada", parte=info.get("parte"), criado_por_id=getattr(ctx, "id", None))
                 db.add(al)
                 db.flush()
                 for rid, q in reservas:
