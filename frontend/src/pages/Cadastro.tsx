@@ -10,6 +10,7 @@ import EstruturaCurricular from "./Cursos";
 import { ControleEpis, PreviaEpis } from "../components/Epis";
 import { Anel, CartaoInstrutor, PerfilInstrutor } from "../components/PerfilInstrutor";
 import QuadroDisponibilidade from "../components/QuadroDisponibilidade";
+import TurmasCartoes from "../components/TurmasCartoes";
 
 export type CampoMeta = { nome: string; tipo: string; obrigatorio: boolean; somente_leitura: boolean; rotulo: string; ref?: string; opcoes?: any[]; pessoal?: boolean;
   secao?: "principal" | "avancado" | "auto"; ajuda?: string };
@@ -265,7 +266,7 @@ export function ListaEntidade({ ent }: { ent: string }) {
   const [ordem, setOrdem] = useState("nome");
   const [rapido, setRapido] = useState("");
   useEffect(() => { setPagina(1); setFiltros((sp.get("id") ? { id: sp.get("id")! } : {}) as Record<string, string>); }, [ent, sp]);
-  const porPagina = ent === "instrutores" ? 60 : 25;
+  const porPagina = ent === "instrutores" ? 60 : ent === "turmas" ? 100 : 25;
   const lista = useCarregar(() => api.get(`/api/cadastros/${ent}${qs({ q, pagina, por_pagina: porPagina, ativo: meta?.inativavel ? ativo : "", ...filtros })}`),
     [ent, q, pagina, ativo, JSON.stringify(filtros), meta?.inativavel]);
   // ?id=…&editar=1 (vindo de outra aba, ex.: disponibilidade): abre a edição do registro
@@ -276,9 +277,12 @@ export function ListaEntidade({ ent }: { ent: string }) {
   const colunas = useMemo(() => [...(meta?.campos || [])].sort((a, b) => Number(!["codigo", "matricula", "nome"].includes(a.nome)) - Number(!["codigo", "matricula", "nome"].includes(b.nome))).filter((c) => !OCULTAR_LISTA.has(c.nome) && !LARGOS.has(c.tipo) && !c.nome.startsWith("_") && c.tipo !== "oferta")
     .filter((c) => !(unidadeTopo && c.nome === "unidade_id"))  // unidade já escolhida no topo: coluna redundante
     .slice(0, 9).map((c) => ({
-    chave: c.nome, rotulo: c.rotulo, render: (l: any) => valorCelula(c, l[c.nome]),
-  })), [meta, unidadeTopo]);
-  const refsFiltro = (meta?.campos || []).filter((c) => (c.tipo === "ref" || c.tipo === "enum") && !(unidadeTopo && c.nome === "unidade_id")).slice(0, 3);
+    chave: c.nome, rotulo: ent === "turmas" && c.nome === "matriz_id" ? "Versão do PPC" : c.rotulo,
+    render: (l: any) => ent === "turmas" && c.nome === "matriz_id"
+      ? (l._versao_ppc ? <span className="tag-ppc" title={l._publico ? `Público ${l._publico}` : "Versão para todos os públicos"}>{l._versao_ppc}</span> : <span className="mudo">—</span>)
+      : valorCelula(c, l[c.nome]),
+  })), [meta, unidadeTopo, ent]);
+  const refsFiltro = (meta?.campos || []).filter((c) => (c.tipo === "ref" || c.tipo === "enum") && !(unidadeTopo && c.nome === "unidade_id") && !(ent === "turmas" && c.nome === "matriz_id")).slice(0, 3);
   if (!meta) return <p>Carregando…</p>;
 
   const salvar = async () => {
@@ -320,6 +324,24 @@ export function ListaEntidade({ ent }: { ent: string }) {
   };
   const verHistorico = async (l: any) => setHistorico(await api.get(`/api/cadastros/${ent}/${idDe(meta, l)}/historico`));
   const editavel = pode("cadastros.editar");
+  const acoesLinha = (l: any) => <>
+            {editavel && ent !== "areas" && <button className="btn-link" onClick={() => { setErro(null); setEdicao({ ...l }); }}>Editar</button>}
+            {editavel && meta.inativavel && <button className="btn-link" onClick={() => alternarAtivo(l)}>{l.ativo ? "Inativar" : "Reativar"}</button>}
+            {editavel && !meta.inativavel && !meta.fixa && <button className="btn-link" onClick={() => excluir(l)}>Excluir</button>}
+            {ent === "instrutores" && (l._acesso_portal
+              ? <Badge tipo="ok">portal ✓</Badge>
+              : pode("usuarios.gerenciar") && <button className="btn-link" onClick={() => setAcesso({ id: l.id, nome: l.nome, email: l.email || "", senha: "" })}>Acesso ao portal</button>)}
+            {ent === "instrutores" && l.atualizado_pelo_instrutor_em && <Badge tipo="info">atualizado pelo instrutor em {new Date(l.atualizado_pelo_instrutor_em).toLocaleDateString("pt-BR")}</Badge>}
+            {editavel && ent === "turmas" && <button className="btn-link" onClick={() => setDuplicar({ id: l.id, codigo: `${l.codigo}-COPIA`, nome: `${l.nome} (cópia)` })}>Duplicar</button>}
+            {editavel && ent === "matrizes" && <button className="btn-link" onClick={async () => {
+              const v = prompt("Identificação da nova versão da matriz:");
+              if (!v) return;
+              try { await api.post(`/api/cadastros/matrizes/${l.id}/nova_versao`, { versao: v }); aviso("Nova versão criada (UCs, competências e requisitos copiados)."); lista.recarregar(); }
+              catch (e: any) { aviso(e.message, "erro"); }
+            }}>Nova versão</button>}
+            {l.id != null && <button className="btn-link" onClick={() => verHistorico(l)}>Histórico</button>}
+            {meta.inativavel && !l.ativo && <Badge tipo="alerta">inativo</Badge>}
+  </>;
 
   return (
     <div>
@@ -347,7 +369,13 @@ export function ListaEntidade({ ent }: { ent: string }) {
           <option value="ocupacao_maior">Mais aulas na semana</option><option value="ocupacao_menor">Menos aulas na semana</option><option value="alertas">Alertas primeiro</option>
         </select></label>
       </div>}
-      {ent === "instrutores" && visao === "cartoes" ? <div className="grade-inst">
+      {ent === "turmas" && <div className="tc-visao" role="group" aria-label="Forma de exibir">
+        <button className={`chip-filtro ${visao === "cartoes" ? "on" : ""}`} onClick={() => setVisao("cartoes")}>▦ Cartões</button>
+        <button className={`chip-filtro ${visao === "tabela" ? "on" : ""}`} onClick={() => setVisao("tabela")}>☰ Tabela</button>
+      </div>}
+      {ent === "turmas" && visao === "cartoes" ? <TurmasCartoes itens={lista.dados?.itens || []} acoes={acoesLinha}
+        editar={editavel ? (l) => { setErro(null); setEdicao({ ...l }); } : undefined} />
+      : ent === "instrutores" && visao === "cartoes" ? <div className="grade-inst">
         {ordenarInstrutores((lista.dados?.itens || []).filter((l: any) => {
           const r = resumo.dados?.[l.id];
           return !rapido || (rapido === "alertas" ? r?.alertas?.length : rapido === "pdi" ? r?.pdi?.abertos : l.modalidade === rapido);
@@ -366,24 +394,7 @@ export function ListaEntidade({ ent }: { ent: string }) {
           <Anel valor={adPor[l.id].geral} tamanho={40} /></button> : "—",
       }] : []), ...colunas, {
         chave: "_acoes", rotulo: "Ações", render: (l: any) => (
-          <div className="acoes-linha" onClick={(e) => e.stopPropagation()}>
-            {editavel && ent !== "areas" && <button className="btn-link" onClick={() => { setErro(null); setEdicao({ ...l }); }}>Editar</button>}
-            {editavel && meta.inativavel && <button className="btn-link" onClick={() => alternarAtivo(l)}>{l.ativo ? "Inativar" : "Reativar"}</button>}
-            {editavel && !meta.inativavel && !meta.fixa && <button className="btn-link" onClick={() => excluir(l)}>Excluir</button>}
-            {ent === "instrutores" && (l._acesso_portal
-              ? <Badge tipo="ok">portal ✓</Badge>
-              : pode("usuarios.gerenciar") && <button className="btn-link" onClick={() => setAcesso({ id: l.id, nome: l.nome, email: l.email || "", senha: "" })}>Acesso ao portal</button>)}
-            {ent === "instrutores" && l.atualizado_pelo_instrutor_em && <Badge tipo="info">atualizado pelo instrutor em {new Date(l.atualizado_pelo_instrutor_em).toLocaleDateString("pt-BR")}</Badge>}
-            {editavel && ent === "turmas" && <button className="btn-link" onClick={() => setDuplicar({ id: l.id, codigo: `${l.codigo}-COPIA`, nome: `${l.nome} (cópia)` })}>Duplicar</button>}
-            {editavel && ent === "matrizes" && <button className="btn-link" onClick={async () => {
-              const v = prompt("Identificação da nova versão da matriz:");
-              if (!v) return;
-              try { await api.post(`/api/cadastros/matrizes/${l.id}/nova_versao`, { versao: v }); aviso("Nova versão criada (UCs, competências e requisitos copiados)."); lista.recarregar(); }
-              catch (e: any) { aviso(e.message, "erro"); }
-            }}>Nova versão</button>}
-            {l.id != null && <button className="btn-link" onClick={() => verHistorico(l)}>Histórico</button>}
-            {meta.inativavel && !l.ativo && <Badge tipo="alerta">inativo</Badge>}
-          </div>
+          <div className="acoes-linha" onClick={(e) => e.stopPropagation()}>{acoesLinha(l)}          </div>
         ),
       }]} linhas={lista.dados?.itens || []} chave={(l) => idDe(meta, l)} aoClicar={ent === "instrutores" ? (l: any) => setPerfil(l.id) : undefined} />}
       {ent === "instrutores" && <PerfilInstrutor id={perfil} abaInicial={abaPerfil} fechar={() => { setPerfil(null); equipe.recarregar(); resumo.recarregar(); }}

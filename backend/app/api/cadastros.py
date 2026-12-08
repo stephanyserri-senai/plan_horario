@@ -17,7 +17,7 @@ from app.core.errors import ConflitoConcorrencia, ConflitoValidacao, EntradaInva
 from app.models.cadastros import etiqueta_versao
 from app.models import (
     Curso, HistoricoAuditoria, MatrizCurricular, Turma, TurmaUC, UCPrerequisito, UCRecurso, UCTipoAmbiente, Unidade, UnidadeCurricular,
-    CompetenciaInstrutor,
+    CompetenciaInstrutor, Turno,
 )
 from app.services import auditoria
 from app.services.regras_aula import horas_dia_pela_carga, jornada_dos_codigos, normalizar_jornada, turnos_por_dia, validar_jornada
@@ -71,6 +71,10 @@ def serializar(obj, ent: str, ctx: Contexto | None = None) -> dict:
         d["_numero"], d["_tipo_oferta"] = _partes_codigo(curso.codigo if curso else "", obj.codigo or "")
         mat = sess.get(MatrizCurricular, obj.matriz_id) if sess and getattr(obj, "matriz_id", None) else None
         d["_versao_ppc"] = etiqueta_versao(curso.codigo if curso else "", mat.versao, mat.tipo_oferta) if mat else None
+        d["_publico"] = mat.tipo_oferta if mat else None
+        d["_curso_sigla"], d["_curso_nome"] = (curso.codigo, curso.nome) if curso else ("", "")
+        tn = sess.get(Turno, obj.turno_id) if sess and getattr(obj, "turno_id", None) else None
+        d["_turno"], d["_turno_codigo"] = (tn.nome, tn.codigo) if tn else ("", "")
         if getattr(obj, "modulos", None):
             from app.services.modulos import previsao, separar_modulo
             _m, d["_numero"] = separar_modulo(d["_numero"])
