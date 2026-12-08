@@ -77,8 +77,9 @@ ENTIDADES: dict[str, dict] = {
 TIPOS_OFERTA = [
     {"valor": "HTC", "rotulo": "HTC – Habilitação técnica"},
     {"valor": "AIT", "rotulo": "AIT – Aprendizagem industrial técnica"},
-    {"valor": "AIB", "rotulo": "AIB – Aprendizagem industrial básica"},
-    {"valor": "EMP", "rotulo": "EMP – Turma para empresa"},
+    {"valor": "AIB", "rotulo": "AIB – Aprendizagem industrial básica (com empresa)"},
+    {"valor": "QGR", "rotulo": "QGR – Gratuidade Regimental"},
+    {"valor": "EMP", "rotulo": "EMP – Qualificação/aperfeiçoamento para empresa"},
     {"valor": "QUA", "rotulo": "QUA – Qualificação profissional"},
     {"valor": "PFP", "rotulo": "PFP – Manhã e tarde (08–12 e 13–17)"},
     {"valor": "NEM", "rotulo": "NEM – SESI Novo Ensino Médio (itinerário V: formação técnica e profissional)"},
@@ -86,15 +87,16 @@ TIPOS_OFERTA = [
     {"valor": "ESP", "rotulo": "ESP – Especialização técnica"},
 ]
 
-# Público da versão do curso = o CLIENTE da turma (mesma sigla, currículos diferentes); vale qualquer outro nome.
-# PAGANTE é o balcão do técnico (HTC); fora do técnico o balcão é QGR (Gratuidade Regimental); empresa = EMP.
-# HTC, AIT, AIB, NEM… NÃO são público: são a modalidade (tipo de oferta, prefixo do código da turma — TIPOS_OFERTA).
+# Nome da versão do curso (mesma sigla, currículos diferentes): pode ser o CLIENTE (SEDU, PAGANTE = balcão pagante, SESI…)
+# ou a MODALIDADE (QGR, AIB, AIT, EMP… — prefixo do código da turma, TIPOS_OFERTA). Sugestões; vale qualquer outro nome.
 PUBLICOS_VERSAO = [
-    {"valor": "PAGANTE", "rotulo": "PAGANTE – aluno pagante (técnico/HTC, cliente balcão)"},
+    {"valor": "PAGANTE", "rotulo": "PAGANTE – cliente balcão pagante"},
     {"valor": "SEDU", "rotulo": "SEDU – parceria com a Secretaria de Educação"},
     {"valor": "SESI", "rotulo": "SESI – parceria SESI (Novo Ensino Médio)"},
-    {"valor": "EMP", "rotulo": "EMP – turma paga por empresa (Vale, mista…)"},
-    {"valor": "QGR", "rotulo": "QGR – Gratuidade Regimental (balcão fora do técnico)"},
+    {"valor": "QGR", "rotulo": "QGR – Gratuidade Regimental"},
+    {"valor": "AIB", "rotulo": "AIB – aprendizagem básica (com empresa)"},
+    {"valor": "AIT", "rotulo": "AIT – aprendizagem técnica (com empresa)"},
+    {"valor": "EMP", "rotulo": "EMP – qualificação/aperfeiçoamento para empresa"},
 ]
 
 # Formulários enxutos: o que aparece de cara, o que fica em "Mais opções" e (implícito) o que é

@@ -639,7 +639,7 @@ function VersaoDoCurso({ c, cursoId, v, set }: { c: CampoMeta; cursoId: any; v: 
   return (
     <>
       <Campo rotulo="Público da turma (desenho curricular)" obrigatorio={publicos.length > 1 && !publicos.includes("")}
-        ajuda={publicos.length > 1 ? "O cliente da turma (PAGANTE, SEDU, SESI, EMP, QGR…): cada público tem as suas UCs, mesmo no mesmo curso." : undefined}>
+        ajuda={publicos.length > 1 ? "Cada versão do curso tem as suas UCs: o nome é um cliente (SEDU, PAGANTE…) ou uma modalidade (QGR, AIB…)." : undefined}>
         {!cursoId ? <select disabled><option>Escolha o curso primeiro</option></select>
           : !vs.length ? <select disabled><option>— o curso ainda não tem versão —</option></select>
           : <div className="pub-chips" role="radiogroup" aria-label="Público da turma">

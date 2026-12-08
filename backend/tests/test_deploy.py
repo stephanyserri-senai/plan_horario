@@ -787,3 +787,25 @@ def test_turma_de_balcao_fora_do_tecnico_e_qgr_e_empresa_e_emp(db, mundo):
     db.expire_all()
     t = {x.codigo: x.matriz_id for x in db.query(Turma).filter(Turma.codigo.like("%-QLX-%"))}
     assert t == {"QUA-QLX-1": qgr.id, "QUA-QLX-2": qgr.id, "AIB-QLX-3": emp.id}
+
+
+def test_aprendizagem_com_qgr_e_aib_empresa_vai_para_aib(db, mundo):
+    """Curso de aprendizagem com duas versões: gratuidade = QGR, turma de empresa = AIB."""
+    from app.main import app
+    from app.models import Curso, MatrizCurricular, Turma
+    cur = Curso(codigo="ALY", nome="Assistente Y", tipo="aprendizagem industrial"); db.add(cur); db.flush()
+    qgr = MatrizCurricular(curso_id=cur.id, versao="1", tipo_oferta="QGR", situacao="vigente")
+    aib = MatrizCurricular(curso_id=cur.id, versao="1", tipo_oferta="AIB", situacao="vigente")
+    db.add_all([qgr, aib]); db.commit()
+    c = TestClient(app)
+    h = {"Authorization": "Bearer " + c.post("/api/auth/login", json={"email": "admin@teste", "senha": "senha-forte-1"}).json()["token"]}
+    csv = ("Código da turma;Nome da turma;Código do curso;Público / versão do curso;Unidade;Início;Término\n"
+           "AIB-ALY-1;Assistente — Fortes Engenharia;ALY;;U1;01/02/2027;07/07/2027\n"
+           "QUA-ALY-2;Assistente — Gratuidade Regimental 2027;ALY;;U1;01/02/2027;07/07/2027\n"
+           "QUA-ALY-3;Assistente — Turma balcão;ALY;;U1;01/02/2027;07/07/2027\n").encode()
+    p = c.post("/api/importacao/previa", files={"arquivo": ("t.csv", csv, "text/csv")}, data={"tipo": "turmas"}, headers=h).json()
+    assert p["resumo"]["erro"] == 0, [i["erros"] for i in p["itens"]]
+    c.post(f"/api/importacao/{p['id']}/confirmar", json={"manter_erros": True}, headers=h)
+    db.expire_all()
+    t = {x.codigo: x.matriz_id for x in db.query(Turma).filter(Turma.codigo.like("%-ALY-%"))}
+    assert t == {"AIB-ALY-1": aib.id, "QUA-ALY-2": qgr.id, "QUA-ALY-3": qgr.id}

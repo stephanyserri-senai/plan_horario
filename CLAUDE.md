@@ -18,7 +18,7 @@ UC transversal/técnica, substituição, solicitações, quadro 5:4...) estão e
   (UC de 20 h no matutino = 22 aulas). "hora_aula" (60 min) é só opção nas configurações.
 - Ausências do instrutor: PL (planejamento) e PJ (projeto) ficam na escola; TR (treinamento) libera das aulas
   (não é substituto possível e o gerador evita).
-- Curso com UMA sigla; versões da matriz por público (`matrizes_curriculares.tipo_oferta`, texto livre até 30: PAGANTE, SEDU, SESI, EMP, QGR…;
+- Curso com UMA sigla; versões da matriz por público/versão (`matrizes_curriculares.tipo_oferta`, texto livre até 30: cliente ou modalidade — PAGANTE, SEDU, SESI, QGR, AIB…;
   única por curso + versão + público); a turma escolhe a versão (`matriz_id` no formulário, filtrado pelo curso; vazio = `_matriz_padrao`);
   planilha de estrutura/turmas com a coluna "Público / versão do curso" (`oferta`). Sem pré-requisitos.
 - EPIs: cadastrados no curso (`epis_curso`); cada turma recebe o controle (`epis_turma`: quantidade, prazo, comprado/separado,
@@ -39,9 +39,10 @@ UC transversal/técnica, substituição, solicitações, quadro 5:4...) estão e
   é gerado por `scripts/gerar_semestre_demo_sql.py`.
 - Nunca expor chaves `service_role`, senhas ou segredos no frontend ou no repositório.
 - Toda alocação passa pela validação central (`backend/app/services/validacao.py`).
-- Público ≠ modalidade: público = cliente da turma (PAGANTE = balcão do HTC, QGR = Gratuidade Regimental (balcão fora do HTC), SEDU, SESI, EMP = empresa; `registro.PUBLICOS_VERSAO`); HTC/AIT/AIB/NEM… = modalidade
-  (tipo de oferta, prefixo do código; `registro.TIPOS_OFERTA`). Importação de turma: modalidade na coluna do público é ignorada e, sem público,
-  vale o cliente no nome da turma, senão o balcão (`importacao._versao_pelo_cliente`/`_balcao`).
+- Modalidade × cliente × versão: MODALIDADE = prefixo do código da turma (HTC, AIB, AIT, QGR, EMP…; `registro.TIPOS_OFERTA`); CLIENTE = quem contrata
+  (empresa X, Vale, PMV, SEDU, SESI, balcão pagante; AIB/AIT sempre com empresa; EMP = qualificação/aperfeiçoamento para empresa). A versão do curso
+  (`matrizes_curriculares.tipo_oferta`) tem nome de cliente (ELT: SEDU, PAGANTE) ou de modalidade (ALOG: QGR, AIB). Importação de turma sem versão:
+  `importacao.preferencias_da_turma` (modalidade do código, depois cliente: gratuidade = QGR; balcão = PAGANTE/QGR; empresa = EMP/AIB/AIT).
 - Turma: o público (SEDU, PAGANTE, SESI, EMP, QGR…) é obrigatório quando o curso tem versões para mais de um (regra TURMA_PUBLICO;
   `cadastros._publicos_do_curso`; tela `VersaoDoCurso`: escolhe o público e depois a versão). Sábado do instrutor independe da
   jornada da semana: `disp_sabado` (M, V, MV ou vazio; `cadastros._gravar_sabado`; coluna "Sábado (M, V ou MV)" na planilha).

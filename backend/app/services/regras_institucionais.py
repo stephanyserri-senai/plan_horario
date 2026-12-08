@@ -128,13 +128,13 @@ def catalogo() -> list[dict]:
           "A prévia confere os dias letivos de cada mês com o “N dias” da planilha; reimportar substitui as marcações do mesmo calendário. "
           "A turma SEGUE A ESCOLA (calendário da unidade no turno dela) ou tem calendário PRÓPRIO (planilha importada só para ela).",
           ["importação do calendário", "calendário da turma", "gerador", "validação"])
-    regra("TURMA_PUBLICO", "Turmas e dias", "obrigatoria", "Público da turma (desenho curricular)",
-          "O público é o cliente da turma — PAGANTE (balcão do técnico/HTC), QGR (Gratuidade Regimental: balcão fora do técnico), SEDU, SESI, EMP "
-          "(empresa) — e cada um pode ter o seu desenho curricular, mesmo no "
-          "mesmo curso (mesma sigla). HTC, AIT, AIB, NEM… não são público: são a modalidade (tipo de oferta, prefixo do código da turma). Ao "
-          "cadastrar uma turma de curso com versões para mais de um público (e sem versão para todos), é obrigatório escolher o público; na "
-          "importação sem público, vale o cliente citado no nome da turma e, sem ele, o balcão (PAGANTE no HTC, QGR fora dele). A turma recebe as UCs da versão "
-          "daquele público.", ["cadastro de turmas", "importação"])
+    regra("TURMA_PUBLICO", "Turmas e dias", "obrigatoria", "Versão do curso da turma (desenho curricular)",
+          "Modalidade é o prefixo do código da turma (HTC, AIB, AIT, QGR, EMP…); cliente é quem contrata (empresa X, Vale, PMV, SEDU, SESI, "
+          "balcão pagante) — AIB e AIT têm sempre uma empresa junto, e EMP é qualificação ou aperfeiçoamento para empresa. O mesmo curso "
+          "(mesma sigla) pode ter versões com currículos diferentes, e o nome da versão é um cliente (ELT: SEDU e PAGANTE) ou uma modalidade "
+          "(ALOG: QGR e AIB). Ao cadastrar uma turma de curso com mais de uma versão (e sem versão para todos), é obrigatório escolher a "
+          "versão; na importação sem a versão, vale a modalidade do código da turma e depois o cliente (gratuidade = QGR; balcão = PAGANTE "
+          "ou QGR; empresa = EMP, AIB ou AIT). A turma recebe as UCs da versão escolhida.", ["cadastro de turmas", "importação"])
     regra("AULAS_POR_SEMANA", "Aulas e turnos", "obrigatoria", "Aulas por semana definidas na geração do horário",
           "A quantidade de aulas por semana de cada UC não é fixada no cadastro: é calculada na hora de gerar o horário, pela carga que "
           "falta da UC (carga do módulo) dividida pelas semanas letivas até o prazo dela — fim do módulo/UC ou o que a turma tem no semestre "

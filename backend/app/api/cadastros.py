@@ -1116,7 +1116,7 @@ def nova_versao_matriz(id_: int, dados: dict = Body(...), db: Session = Depends(
         raise NaoEncontrado("Matriz não encontrada.")
     tipo = (dados.get("tipo_oferta", m.tipo_oferta) or "").strip().upper()[:30] or None  # público/versão (PAGANTE, SEDU, SESI, EMP, QGR...)
     if not str(dados.get("versao") or "").strip():
-        raise EntradaInvalida("Informe o nome da nova versão (ex.: 2027 ou 2027-AIT).")
+        raise EntradaInvalida("Informe o nome da nova versão (ex.: 2027 ou 2027-SEDU).")
     nova = MatrizCurricular(curso_id=m.curso_id, versao=str(dados["versao"]).strip(), vigencia_inicio=dados.get("vigencia_inicio") or None, situacao="rascunho",
                             tipo_oferta=tipo, matriz_origem_id=m.id)
     try:

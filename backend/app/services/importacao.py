@@ -785,16 +785,18 @@ def _preparar(db: Session, r: Resolvedor, tipo: str, v: dict) -> tuple[dict | No
             pub = (v.get("oferta") or "").strip().upper()
             pub = v["oferta"] = SINONIMOS_PUBLICO.get(_sem_acento_min(pub).upper(), pub) if pub else v.get("oferta")
             pub = (pub or "").upper()
-            if pub in _modalidades() and not any((m.tipo_oferta or "").upper() == pub for m in db.scalars(select(MatrizCurricular).where(
-                    MatrizCurricular.curso_id == r.curso(v["curso_codigo"])))):
-                # HTC/AIT/AIB… na coluna do público: é a modalidade (prefixo do código), não o público
-                A.append(f"'{pub}' é modalidade (tipo de oferta), não público: o público vem do cliente da turma")
-                pub = v["oferta"] = ""
             ms = db.scalars(select(MatrizCurricular).where(MatrizCurricular.curso_id == r.curso(v["curso_codigo"]), MatrizCurricular.ativo.is_(True),
                                                            MatrizCurricular.situacao != "encerrada")).all()
-            do_pub = [m for m in ms if (m.tipo_oferta or "").upper() == pub] or ([m for m in ms if not m.tipo_oferta] if pub else [])
-            if not do_pub and not pub and len({(x.tipo_oferta or "") for x in ms}) > 1:
-                do_pub = _versao_pelo_cliente(ms, v.get("nome") or "", A, v.get("codigo") or "")
+            # a versão do curso pode ter nome de cliente (SEDU, PAGANTE) ou de modalidade (QGR, AIB): primeiro o que veio na coluna
+            do_pub = [m for m in ms if (m.tipo_oferta or "").upper() == pub] if pub else []
+            if not do_pub and len({(x.tipo_oferta or "") for x in ms}) > 1:
+                # sem essa versão: modalidade do código da turma e depois o cliente (o da coluna ou o do nome da turma)
+                nome_t = v.get("nome") or ""
+                if pub and " — " not in nome_t:
+                    nome_t = f"{nome_t} — {pub}"
+                do_pub = _versao_pelo_cliente(ms, nome_t, A, v.get("codigo") or "")
+            if not do_pub and pub:
+                do_pub = [m for m in ms if not m.tipo_oferta]  # versão que vale para todos
             m = (next((x for x in do_pub if x.situacao == "vigente"), None) or (do_pub[0] if do_pub else None)) if do_pub else \
                 (_matriz_padrao(db, r.curso(v["curso_codigo"])) if len({(x.tipo_oferta or "") for x in ms}) <= 1 else None)
             if m is not None:
@@ -1094,49 +1096,48 @@ def _texto_bruto(v) -> str:
 def _modalidades() -> set[str]:
     """HTC, AIT, AIB, NEM… — modalidade (tipo de oferta, prefixo do código), não público."""
     from app.api.registro import TIPOS_OFERTA
-    return ({t["valor"] for t in TIPOS_OFERTA} | {"HTC EAD"}) - {"EMP"}  # EMP também é público (turma de empresa)
+    return {t["valor"] for t in TIPOS_OFERTA} | {"HTC EAD"}
 
 
 SINONIMOS_PUBLICO = {"GRATUIDADE REGIMENTAL": "QGR", "GRATUIDADE": "QGR", "EMPRESA": "EMP", "CLIENTE BALCAO": "PAGANTE", "BALCAO": "PAGANTE"}
 
 
-def _balcao(codigo_turma: str) -> str:
-    """Turma de balcão: PAGANTE no técnico (HTC); fora dele, QGR (Gratuidade Regimental)."""
+def preferencias_da_turma(cliente: str, codigo_turma: str = "") -> list[str]:
+    """Versões do curso a tentar, em ordem, para uma turma sem a versão/público informados.
+    Modalidade = prefixo do código (HTC, AIB, AIT, QGR, EMP…); cliente = quem contrata (empresa X, Vale, PMV, SEDU, SESI,
+    balcão pagante). A versão do curso pode ter o nome de uma modalidade (ALOG: QGR e AIB) ou de um cliente (ELT: SEDU e
+    PAGANTE): tenta primeiro a modalidade do código e depois o que o cliente indica."""
     pref = (codigo_turma or "").split("-")[0].strip().upper()
-    return "PAGANTE" if pref in ("", "HTC", "PEND") else "QGR"
-
-
-def publico_do_cliente(cliente: str, codigo_turma: str = "") -> str:
-    """Cliente da turma (coluna "contratante"/cliente do workflow ou o que vem depois de " — " no nome) → público da versão:
-    Gratuidade Regimental = QGR; SEDU; SESI; balcão (ou sem cliente) = PAGANTE no HTC e QGR fora dele; empresa, prefeitura,
-    mista… = EMP."""
     c = _sem_acento_min(cliente).upper()
-    if not c or "BALCAO" in c:
-        return _balcao(codigo_turma)
     if "GRATUIDADE" in c or c == "QGR":
-        return "QGR"
-    for p in ("SEDU", "SESI", "PAGANTE", "EMP"):
-        if re.search(rf"\b{p}\b", c):
-            return p
-    return "EMP"
+        cli = ["QGR"]
+    elif re.search(r"\bSEDU\b", c):
+        cli = ["SEDU"]
+    elif re.search(r"\bSESI\b", c):
+        cli = ["SESI"]
+    elif not c or "BALCAO" in c or re.search(r"\bPAGANTE\b", c):
+        cli = ["PAGANTE", "QGR"]
+    else:  # empresa, prefeitura, mista…: AIB/AIT (aprendizagem) ou EMP (qualificação/aperfeiçoamento para empresa)
+        cli = ["EMP", "AIB", "AIT"]
+    ordem = ([pref] if pref and pref != "PEND" else []) + cli
+    return list(dict.fromkeys(ordem))
 
 
-def _versao_pelo_cliente(ms: list, nome_turma: str, avisos: list, codigo_turma: str = "") -> list:
-    """Curso com versões por público (cliente: SEDU, PAGANTE, SESI, EMP, QGR…) e a turma sem o público: o cliente
-    citado no nome da turma ("… — SEDU", "… — Vale") decide (`publico_do_cliente`); sem cliente, a turma é de balcão."""
-    mods = _modalidades()
-    cand = [m for m in ms if (m.tipo_oferta or "").upper() not in mods] or ms
-    pubs = {(m.tipo_oferta or "").upper() for m in cand}
-    if not cand:
+def _versao_pelo_cliente(ms: list, nome_turma: str, avisos: list, codigo_turma: str = "", tipo_curso: str | None = None) -> list:
+    """Curso com mais de uma versão e a turma sem a versão/público: `preferencias_da_turma` decide."""
+    pubs = {(m.tipo_oferta or "").upper() for m in ms}
+    if not ms:
         return []
     cliente = nome_turma.split(" — ", 1)[1] if " — " in (nome_turma or "") else ""
-    alvo = publico_do_cliente(cliente, codigo_turma)
-    escolha = alvo if alvo in pubs else (next(iter(pubs)) if len(pubs) == 1 else None)
+    escolha = next((p for p in preferencias_da_turma(cliente, codigo_turma) if p in pubs), None)
+    if escolha is None and len(pubs) == 1:
+        escolha = next(iter(pubs))
     if escolha is None:
         return []
-    avisos.append(f"público não informado: usada a versão {escolha or 'para todos os públicos'} "
-                  + (f"(cliente: {cliente.strip()})" if cliente.strip() else "(turma de balcão)"))
-    return [m for m in cand if (m.tipo_oferta or "").upper() == escolha]
+    pref = (codigo_turma or "").split("-")[0].strip().upper()
+    avisos.append(f"versão do curso não informada: usada a {escolha or 'para todos'} "
+                  + ("(modalidade do código da turma)" if escolha == pref else f"(cliente: {cliente.strip()})" if cliente.strip() else "(turma de balcão)"))
+    return [m for m in ms if (m.tipo_oferta or "").upper() == escolha]
 
 
 def _sugestoes(db: Session, tipo: str) -> dict:
