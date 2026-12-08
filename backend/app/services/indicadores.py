@@ -37,6 +37,7 @@ from app.models import (
     VersaoPlanejamento,
 )
 from app.services.calendario import Calendarios, combinar, minutos
+from app.core.memo import memo
 from app.services.planejamento import area_da_turma, instrutores_elegiveis, nivel_da_turma, preparar_carga, situacao_carga_horaria
 
 DIAS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
@@ -87,6 +88,13 @@ def _rotulo_turno(db, turnos: dict, t, todos) -> str:
     return f"{turnos[t].nome} – {un.nome.removeprefix('Unidade ') if un else turnos[t].unidade_id}"
 
 
+def _agrupar(regs, campo: str) -> dict:
+    g = defaultdict(list)
+    for r in regs:
+        g[getattr(r, campo)].append(r)
+    return g
+
+
 def ocupacao_ambientes(db: Session, cenario_id: int, d0: date, d1: date, unidade_id=None, tipo_ambiente_id=None,
                        ambiente_id=None, turno_id=None, unidades_permitidas=None) -> dict:
     q = select(Ambiente).where(Ambiente.ativo.is_(True))
@@ -99,12 +107,12 @@ def ocupacao_ambientes(db: Session, cenario_id: int, d0: date, d1: date, unidade
     if ambiente_id:
         q = q.where(Ambiente.id == ambiente_id)
     ambientes = db.scalars(q.order_by(Ambiente.codigo)).all()
-    tipos = {t.id: t for t in db.scalars(select(TipoAmbiente))}
-    turnos = {t.id: t for t in db.scalars(select(Turno))}
+    tipos = memo(db, ("tipos_ambiente",), lambda: {t.id: t for t in db.scalars(select(TipoAmbiente))})
+    turnos = memo(db, ("turnos_todos",), lambda: {t.id: t for t in db.scalars(select(Turno))})
     cal = Calendarios(db)
     lim = limiares(db)
     periodos_un: dict[int, list[PeriodoHorario]] = defaultdict(list)
-    for p in db.scalars(select(PeriodoHorario).where(PeriodoHorario.ativo.is_(True))):
+    for p in memo(db, ("periodos_ativos",), lambda: db.scalars(select(PeriodoHorario).where(PeriodoHorario.ativo.is_(True))).all()):
         if turno_id and p.turno_id != turno_id:
             continue
         # o horário da PFP (manhã e tarde, turno oculto "I") não soma disponibilidade: as aulas dela contam na manhã ou na tarde
@@ -124,12 +132,15 @@ def ocupacao_ambientes(db: Session, cenario_id: int, d0: date, d1: date, unidade
     por_turno = defaultdict(lambda: [0.0, 0.0])
     por_dia = defaultdict(lambda: [0.0, 0.0])
     por_unidade = defaultdict(lambda: [0.0, 0.0])
+    # disponibilidade e bloqueios de todas as salas de uma vez (antes: duas consultas por sala, e por semana na série)
+    disp_todas = memo(db, ("disp_ambientes_todas",), lambda: _agrupar(db.scalars(select(DisponibilidadeAmbiente)), "ambiente_id"))
+    bloqs_periodo = db.scalars(select(Bloqueio).where(Bloqueio.ativo.is_(True), Bloqueio.inicio <= combinar(d1, datetime.max.time()),
+                                                      Bloqueio.fim >= combinar(d0, datetime.min.time()),
+                                                      Bloqueio.alvo_tipo.in_(["ambiente", "unidade"]))).all()
     for amb in ambientes:
-        disp_rows = db.scalars(select(DisponibilidadeAmbiente).where(DisponibilidadeAmbiente.ambiente_id == amb.id)).all()
-        bloqs = db.scalars(select(Bloqueio).where(Bloqueio.ativo.is_(True), Bloqueio.inicio <= combinar(d1, datetime.max.time()),
-                                                  Bloqueio.fim >= combinar(d0, datetime.min.time()),
-                                                  ((Bloqueio.alvo_tipo == "ambiente") & (Bloqueio.alvo_id == amb.id))
-                                                  | ((Bloqueio.alvo_tipo == "unidade") & (Bloqueio.alvo_id == amb.unidade_id)))).all()
+        disp_rows = disp_todas.get(amb.id, [])
+        bloqs = [b for b in bloqs_periodo if (b.alvo_tipo == "ambiente" and b.alvo_id == amb.id)
+                 or (b.alvo_tipo == "unidade" and b.alvo_id == amb.unidade_id)]
         disp_min = 0.0
         bloq_min = 0.0
         janelas_disp = defaultdict(list)  # data -> [(inicio, fim, turno_id)]

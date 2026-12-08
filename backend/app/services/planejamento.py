@@ -185,7 +185,7 @@ def ambientes_compativeis(db: Session, uc: UnidadeCurricular, turma: Turma, grup
     qualquer sala comum (não especializada), sem os equipamentos da prática."""
     tipos = {t.id for t in uc.tipos_ambiente} if not so_convencionais else set()
     tamanho = turma.qtd_alunos if not grupo_dividido else math.ceil(turma.qtd_alunos / max(turma.num_grupos, 1))
-    reqs = db.scalars(select(UCRecurso).where(UCRecurso.uc_id == uc.id)).all() if not so_convencionais else []
+    reqs = memo(db, ("uc_recursos", uc.id), lambda: db.scalars(select(UCRecurso).where(UCRecurso.uc_id == uc.id)).all()) if not so_convencionais else []
     def _moveis():
         m = defaultdict(int)
         for r in db.scalars(select(Recurso).where(Recurso.unidade_id == turma.unidade_id, Recurso.movel.is_(True),

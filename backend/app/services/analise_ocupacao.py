@@ -368,7 +368,7 @@ def quadro_instrutores(db: Session, cenario_id: int, unidades=None, hoje: date |
       alocado em turma desta área, e entra com a fração da jornada que dedica a ela.
     - Contratar vem da ocupação. A proporção de 5 instrutores para 4 turmas é um aviso, que pesa quando a folga dos
       instrutores não comporta mais uma turma (divisão preferida 3 + 2: duas UCs, uma com 3 dias e outra com 2)."""
-    from app.services.planejamento import area_da_turma, nivel_atende, nivel_da_turma, situacao_carga_horaria
+    from app.services.planejamento import area_da_turma, nivel_atende, nivel_da_turma, preparar_carga, situacao_carga_horaria
     memo_carga: dict = {}  # contas por turno/turma guardadas entre as turmas (evita consultas repetidas)
     from app.services.regras_aula import limite_letivo_efetivo
     cen = db.get(CenarioPlanejamento, cenario_id)
@@ -383,6 +383,13 @@ def quadro_instrutores(db: Session, cenario_id: int, unidades=None, hoje: date |
         q = q.where(Turma.unidade_id.in_(unidades))
     turmas = db.scalars(q).all()
     area_turma = {}
+    # turma × UC e o que a conta de carga precisa, de uma vez (antes: ~5 consultas por turma × UC)
+    tucs_todas = db.scalars(select(TurmaUC).where(TurmaUC.turma_id.in_([t.id for t in turmas] or [-1]), TurmaUC.ativo.is_(True),
+                                                  TurmaUC.situacao.notin_(["concluida", "cancelada"])).order_by(TurmaUC.id)).all()
+    tucs_por_turma = defaultdict(list)
+    for tuc in tucs_todas:
+        tucs_por_turma[tuc.turma_id].append(tuc)
+    memo_carga.update(preparar_carga(db, cenario_id, tucs_todas))
 
     def area_de(tid):
         if tid not in area_turma:
@@ -391,20 +398,23 @@ def quadro_instrutores(db: Session, cenario_id: int, unidades=None, hoje: date |
         return area_turma[tid]
 
     dem = defaultdict(lambda: {"grade_h": 0.0, "sem_horario_h": 0.0, "turmas": set(), "simuladas": set(), "ritmo": [], "niveis": []})
+    futuras_por_turma = defaultdict(list)  # aulas futuras de todas as turmas numa consulta (antes: uma por turma)
+    for tid, dt, mins in db.execute(select(Alocacao.turma_id, Alocacao.data, Alocacao.minutos_aula).where(
+            Alocacao.cenario_id == cenario_id, Alocacao.turma_id.in_([t.id for t in turmas] or [-1]),
+            Alocacao.status != "cancelada", Alocacao.data >= ref)):
+        futuras_por_turma[tid].append((dt, mins))
     for t in turmas:
         a = area_de(t.id)
         d = dem[a]
         (d["simuladas"] if t.simulacao_id else d["turmas"]).add(t.codigo)
         d["niveis"].append(nivel_da_turma(db, t))
-        futuras = db.execute(select(Alocacao.data, Alocacao.minutos_aula).where(Alocacao.cenario_id == cenario_id, Alocacao.turma_id == t.id,
-                                                                            Alocacao.status != "cancelada", Alocacao.data >= ref)).all()
+        futuras = futuras_por_turma.get(t.id, [])
         por_sem = defaultdict(float)
         for dt, mins in futuras:
             por_sem[_seg(dt)] += mins / 60
         futuras = [m for _dt, m in futuras]
         h_sem_horario = 0.0
-        for tuc in db.scalars(select(TurmaUC).where(TurmaUC.turma_id == t.id, TurmaUC.ativo.is_(True),
-                                                    TurmaUC.situacao.notin_(["concluida", "cancelada"]))):
+        for tuc in tucs_por_turma.get(t.id, []):
             sh = situacao_carga_horaria(db, cenario_id, tuc, memo_carga)["restante_h"]
             d["sem_horario_h"] += sh
             h_sem_horario += sh

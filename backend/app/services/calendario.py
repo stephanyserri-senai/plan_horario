@@ -6,6 +6,7 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.memo import memo
 from app.models import Calendario, CalendarioExcecao, PeriodoHorario, Turma, Turno
 
 
@@ -51,7 +52,7 @@ class Calendarios:
 
     def _da_unidade(self, unidade_id: int) -> list[Calendario]:
         if unidade_id not in self._cal_unidade:
-            self._cal_unidade[unidade_id] = calendarios_da_unidade(self.db, unidade_id)
+            self._cal_unidade[unidade_id] = memo(self.db, ("calendarios_unidade", unidade_id), lambda: calendarios_da_unidade(self.db, unidade_id))
         return self._cal_unidade[unidade_id]
 
     def _periodo(self, turma: Turma) -> str:
@@ -69,12 +70,14 @@ class Calendarios:
 
     def excecoes(self, cal_id: int) -> dict[date, list[CalendarioExcecao]]:
         if cal_id not in self._exc:
-            idx: dict[date, list] = {}
-            for e in self.db.scalars(
-                select(CalendarioExcecao).where(CalendarioExcecao.calendario_id == cal_id, CalendarioExcecao.ativo.is_(True))
-            ):
-                idx.setdefault(e.data, []).append(e)
-            self._exc[cal_id] = idx
+            def ler():
+                idx: dict[date, list] = {}
+                for e in self.db.scalars(
+                    select(CalendarioExcecao).where(CalendarioExcecao.calendario_id == cal_id, CalendarioExcecao.ativo.is_(True))
+                ):
+                    idx.setdefault(e.data, []).append(e)
+                return idx
+            self._exc[cal_id] = memo(self.db, ("excecoes_calendario", cal_id), ler)  # vale entre instâncias na mesma requisição
         return self._exc[cal_id]
 
     def dia_letivo_unidade(self, unidade_id: int, d: date, periodo: str = "diurno") -> tuple[bool, str | None]:

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { api } from "./api";
 import { Campo, Erro, EstadoCenario, Modal } from "./components/ui";
@@ -6,34 +6,35 @@ import { useApp } from "./contexto";
 import { useOpcoes } from "./hooks";
 import { supabase } from "./auth";
 import Perfil from "./components/Perfil";
-import PortalInstrutor from "./pages/PortalInstrutor";
 import { principalDoSemestre, rotuloVersao, semestreDe, semestres, versoesDoSemestre } from "./semestre";
-import Acompanhamento from "./pages/Acompanhamento";
-import Consultas from "./pages/Consultas";
-import Auditoria from "./pages/Auditoria";
-import Cadastro from "./pages/Cadastro";
-import Configuracoes from "./pages/Configuracoes";
-import Regras from "./pages/Regras";
-import Solicitacoes from "./pages/Solicitacoes";
-import Epis from "./pages/Epis";
-import Cronograma from "./pages/Cronograma";
 import Inicio from "./pages/Inicio";
-import Gargalos from "./pages/Gargalos";
-import Geracao from "./pages/Geracao";
-import Grade from "./pages/Grade";
-import Importacao from "./pages/Importacao";
 import Login, { DefinirSenha } from "./pages/Login";
-import Planejamento from "./pages/Planejamento";
-import Relatorios from "./pages/Relatorios";
-import Simulador from "./pages/Simulador";
-import Substituicoes from "./pages/Substituicoes";
-import Impressoes from "./components/Impressoes";
-import EntradaTurmas from "./pages/EntradaTurmas";
-import AcompanhamentoTurmas from "./pages/AcompanhamentoTurmas";
-import CalendarioEscolar from "./pages/CalendarioEscolar";
-import Diarias from "./components/Diarias";
-import Agendamentos from "./components/AgendaAmbientes";
-import Usuarios from "./pages/Usuarios";
+// páginas carregadas só quando abertas (o pacote inicial ficava com 1,3 MB)
+const PortalInstrutor = lazy(() => import("./pages/PortalInstrutor"));
+const Acompanhamento = lazy(() => import("./pages/Acompanhamento"));
+const Consultas = lazy(() => import("./pages/Consultas"));
+const Auditoria = lazy(() => import("./pages/Auditoria"));
+const Cadastro = lazy(() => import("./pages/Cadastro"));
+const Configuracoes = lazy(() => import("./pages/Configuracoes"));
+const Regras = lazy(() => import("./pages/Regras"));
+const Solicitacoes = lazy(() => import("./pages/Solicitacoes"));
+const Epis = lazy(() => import("./pages/Epis"));
+const Cronograma = lazy(() => import("./pages/Cronograma"));
+const Gargalos = lazy(() => import("./pages/Gargalos"));
+const Geracao = lazy(() => import("./pages/Geracao"));
+const Grade = lazy(() => import("./pages/Grade"));
+const Importacao = lazy(() => import("./pages/Importacao"));
+const Planejamento = lazy(() => import("./pages/Planejamento"));
+const Relatorios = lazy(() => import("./pages/Relatorios"));
+const Simulador = lazy(() => import("./pages/Simulador"));
+const Substituicoes = lazy(() => import("./pages/Substituicoes"));
+const Impressoes = lazy(() => import("./components/Impressoes"));
+const EntradaTurmas = lazy(() => import("./pages/EntradaTurmas"));
+const AcompanhamentoTurmas = lazy(() => import("./pages/AcompanhamentoTurmas"));
+const CalendarioEscolar = lazy(() => import("./pages/CalendarioEscolar"));
+const Diarias = lazy(() => import("./components/Diarias"));
+const Agendamentos = lazy(() => import("./components/AgendaAmbientes"));
+const Usuarios = lazy(() => import("./pages/Usuarios"));
 
 type Item = { para: string; rotulo: string; icone: string; acao?: string };
 // Menu por tarefa: cada perfil vê só o que pode usar (acao = permissão; "a|b" = qualquer uma).
@@ -218,7 +219,7 @@ export default function App() {
   if (!usuario) return <Login />;
   if (usuario.trocar_senha) return <PrimeiroAcesso />;
   if (usuario.perfil === "instrutor") return <>
-    <PortalInstrutor trocarSenha={() => setTrocarSenha(true)} />
+    <Suspense fallback={<p className="mudo">Carregando…</p>}><PortalInstrutor trocarSenha={() => setTrocarSenha(true)} /></Suspense>
     {trocarSenha && <TrocarSenha fechar={() => setTrocarSenha(false)} />}
   </>;
   return (
@@ -249,6 +250,7 @@ export default function App() {
         </header>
         {trocarSenha && <TrocarSenha fechar={() => setTrocarSenha(false)} />}
         <main key={unidade /* trocar a unidade recarrega a página com o novo filtro */}>
+          <Suspense fallback={<p className="mudo">Carregando…</p>}>
           <Routes>
             <Route path="/" element={INICIO_POR_PERFIL[usuario.perfil] ? <Navigate to={INICIO_POR_PERFIL[usuario.perfil]} replace /> : <Inicio />} />
             <Route path="/entradas" element={<EntradaTurmas />} />
@@ -278,6 +280,7 @@ export default function App() {
             <Route path="/auditoria" element={<Auditoria />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
+          </Suspense>
         </main>
       </div>
     </div>
