@@ -52,7 +52,7 @@ def _fator(p) -> float:
     """Converte minutos de relógio de um período em minutos de carga horária."""
     dur = minutos(p.hora_fim) - minutos(p.hora_inicio)
     return 60 / dur if _HORA_AULA["ativo"] and dur > 0 else 1.0
-from app.services.planejamento import ambientes_compativeis, area_da_turma, instrutores_elegiveis, nivel_da_turma, situacao_carga_horaria
+from app.services.planejamento import ambientes_compativeis, area_da_turma, instrutores_elegiveis, nivel_da_turma, preparar_carga, situacao_carga_horaria
 
 
 @dataclass
@@ -112,14 +112,16 @@ def demandas_do_cenario(db: Session, cenario_id: int | None, d0: date, d1: date,
     if unidade_id:
         q = q.where(Turma.unidade_id == unidade_id)
     res = []
-    for tuc in db.scalars(q):
+    tucs = db.scalars(q).all()
+    cache = preparar_carga(db, cenario_id, tucs)
+    for tuc in tucs:
         turma = db.get(Turma, tuc.turma_id)
         uc = db.get(UnidadeCurricular, tuc.uc_id)
         ini = tuc.data_inicio or turma.data_inicio
         fim = tuc.data_limite or turma.data_fim
         if fim < d0 or ini > d1:
             continue
-        info = situacao_carga_horaria(db, cenario_id, tuc)
+        info = situacao_carga_horaria(db, cenario_id, tuc, cache)
         grupos = turma.num_grupos if (uc.divide_grupos and turma.num_grupos > 1) else 1
         tamanho = math.ceil(turma.qtd_alunos / grupos)
         horas = uc.encontros_semanais * info["horas_por_encontro"]

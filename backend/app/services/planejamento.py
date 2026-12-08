@@ -46,15 +46,18 @@ def minutos_por_periodo(db: Session, unidade_id: int, turno_id: int | None = Non
     return sum(minutos(p.hora_fim) - minutos(p.hora_inicio) for p in ps) / len(ps)
 
 
-def periodos_por_encontro(db: Session, turma: Turma, uc: UnidadeCurricular) -> int:
-    """Aulas por encontro: o turno inteiro quando a regra está ativa; senão, a duração do bloco da UC."""
+def aulas_do_turno_inteiro(db: Session, turma: Turma) -> int:
+    """Aulas do encontro quando vale o turno inteiro (0 se a regra está desligada ou a turma não tem turno)."""
     from app.services.regras_aula import blocos, periodos_do_turno, regras_aula
     if regras_aula(db).get("turno_inteiro") and turma.turno_id:
         # o turno inteiro é o bloco contínuo de aulas (na PFP, a manhã 08–12 ou a tarde 13–17)
-        n = max((len(b) for d in (turma.dias_possiveis or [0]) for b in blocos(periodos_do_turno(db, turma.turno_id, d))), default=0)
-        if n:
-            return n
-    return uc.duracao_bloco_periodos
+        return max((len(b) for d in (turma.dias_possiveis or [0]) for b in blocos(periodos_do_turno(db, turma.turno_id, d))), default=0)
+    return 0
+
+
+def periodos_por_encontro(db: Session, turma: Turma, uc: UnidadeCurricular) -> int:
+    """Aulas por encontro: o turno inteiro quando a regra está ativa; senão, a duração do bloco da UC."""
+    return aulas_do_turno_inteiro(db, turma) or uc.duracao_bloco_periodos
 
 
 def area_da_turma(db: Session, turma) -> int | None:
@@ -200,15 +203,40 @@ def ambientes_compativeis(db: Session, uc: UnidadeCurricular, turma: Turma, grup
     return res
 
 
-def situacao_carga_horaria(db: Session, cenario_id: int | None, tuc: TurmaUC) -> dict:
+def preparar_carga(db: Session, cenario_id: int | None, tucs: list) -> dict:
+    """Carrega de uma vez o que situacao_carga_horaria precisa para uma lista de turma × UC (aulas, pré-requisitos e recursos):
+    passe o resultado como `cache` em cada chamada. Telas com muitas turmas faziam ~20 consultas por turma × UC (erro 504)."""
+    tuc_ids = [t.id for t in tucs]
+    uc_ids = list({t.uc_id for t in tucs})
+    cache: dict = {"aloc": defaultdict(list), "prereq": defaultdict(list), "rec": defaultdict(list)}
+    if cenario_id and tuc_ids:
+        for tid, st, m, g in db.execute(select(Alocacao.turma_uc_id, Alocacao.status, Alocacao.minutos_aula, Alocacao.grupo).where(
+                Alocacao.cenario_id == cenario_id, Alocacao.status != "cancelada", Alocacao.turma_uc_id.in_(tuc_ids))):
+            cache["aloc"][tid].append((st, m, g))
+    if uc_ids:
+        for uc_id, cod in db.execute(select(UCPrerequisito.uc_id, UnidadeCurricular.codigo)
+                                     .join(UnidadeCurricular, UnidadeCurricular.id == UCPrerequisito.prerequisito_id)
+                                     .where(UCPrerequisito.uc_id.in_(uc_ids))):
+            cache["prereq"][uc_id].append(cod)
+        for r in db.scalars(select(UCRecurso).where(UCRecurso.uc_id.in_(uc_ids))):
+            cache["rec"][r.uc_id].append({"tipo": r.recurso_tipo, "quantidade": r.quantidade})
+    return cache
+
+
+def situacao_carga_horaria(db: Session, cenario_id: int | None, tuc: TurmaUC, cache: dict | None = None) -> dict:
+    """cache (opcional, listas grandes como o cronograma e o Início): aulas, pré-requisitos e recursos já carregados de uma vez
+    ({"aloc": {tuc_id: [(status, minutos, grupo)]}, "prereq": {uc_id: [códigos]}, "rec": {uc_id: [...]}}) e memória das contas
+    por turno/turma; sem ele, cada turma × UC consultava o banco ~20 vezes (o Início estourava o tempo da Vercel: erro 504)."""
+    memo = cache.setdefault("_memo", {}) if cache is not None else {}
     turma = db.get(Turma, tuc.turma_id)
     uc = db.get(UnidadeCurricular, tuc.uc_id)
     realizada_min = float(tuc.ch_realizada or 0) * 60
     programada_min = 0.0
     grupos_div = uc.divide_grupos and turma.num_grupos > 1
     if cenario_id:
-        linhas = db.execute(select(Alocacao.status, Alocacao.minutos_aula, Alocacao.grupo).where(
-            Alocacao.cenario_id == cenario_id, Alocacao.turma_uc_id == tuc.id, Alocacao.status != "cancelada")).all()
+        linhas = cache["aloc"].get(tuc.id, []) if cache is not None and "aloc" in cache else db.execute(
+            select(Alocacao.status, Alocacao.minutos_aula, Alocacao.grupo).where(
+                Alocacao.cenario_id == cenario_id, Alocacao.turma_uc_id == tuc.id, Alocacao.status != "cancelada")).all()
         # Com divisão em grupos, a carga é controlada por grupo; reporta o grupo menos atendido.
         if grupos_div:
             por_grupo = {g: [0.0, 0.0] for g in range(1, turma.num_grupos + 1)}
@@ -228,11 +256,19 @@ def situacao_carga_horaria(db: Session, cenario_id: int | None, tuc: TurmaUC) ->
                     programada_min += m
     total_h = ch_presencial(uc)  # o que vira aula: só a carga presencial
     restante_h = max(total_h - (realizada_min + programada_min) / 60, 0)
-    mpp = minutos_por_periodo(db, turma.unidade_id, turma.turno_id, turma.curso_id)
-    horas_encontro = periodos_por_encontro(db, turma, uc) * mpp / 60
+    k_mpp = ("mpp", turma.unidade_id, turma.turno_id, turma.curso_id)
+    if k_mpp not in memo:
+        memo[k_mpp] = minutos_por_periodo(db, turma.unidade_id, turma.turno_id, turma.curso_id)
+    mpp = memo[k_mpp]
+    k_ti = ("turno_inteiro", turma.turno_id, tuple(turma.dias_possiveis or [0]))  # depende só do turno e dos dias
+    if k_ti not in memo:
+        memo[k_ti] = aulas_do_turno_inteiro(db, turma)
+    ppe = memo[k_ti] or uc.duracao_bloco_periodos
+    horas_encontro = ppe * mpp / 60
     encontros_necessarios = math.ceil(restante_h / horas_encontro - 1e-9) if horas_encontro else 0
-    prereqs = db.scalars(select(UnidadeCurricular.codigo).join(UCPrerequisito, UCPrerequisito.prerequisito_id == UnidadeCurricular.id)
-                         .where(UCPrerequisito.uc_id == uc.id)).all()
+    prereqs = cache["prereq"].get(uc.id, []) if cache is not None and "prereq" in cache else db.scalars(
+        select(UnidadeCurricular.codigo).join(UCPrerequisito, UCPrerequisito.prerequisito_id == UnidadeCurricular.id)
+        .where(UCPrerequisito.uc_id == uc.id)).all()
     if tuc.situacao in ("concluida", "cancelada"):
         estado = tuc.situacao
     elif restante_h <= 0.01:
@@ -246,13 +282,14 @@ def situacao_carga_horaria(db: Session, cenario_id: int | None, tuc: TurmaUC) ->
         "uc_codigo": uc.codigo, "uc_nome": uc.nome, "situacao_cadastro": tuc.situacao, "estado_planejamento": estado,
         "total_h": total_h, "realizada_h": round(realizada_min / 60, 2), "programada_h": round(programada_min / 60, 2),
         "restante_h": round(restante_h, 2), "horas_por_encontro": round(horas_encontro, 2),
-        "periodos_por_encontro": periodos_por_encontro(db, turma, uc),
-        "periodos_sugeridos": min(periodos_por_encontro(db, turma, uc), max(1, math.ceil(restante_h * 60 / mpp - 1e-9))) if restante_h > 0 else periodos_por_encontro(db, turma, uc),
+        "periodos_por_encontro": ppe,
+        "periodos_sugeridos": min(ppe, max(1, math.ceil(restante_h * 60 / mpp - 1e-9))) if restante_h > 0 else ppe,
         "encontros_necessarios": encontros_necessarios, "encontros_semanais": uc.encontros_semanais, "duracao_bloco_periodos": uc.duracao_bloco_periodos,
         "data_inicio": (tuc.data_inicio or turma.data_inicio).isoformat(),
         "data_limite": (tuc.data_limite or turma.data_fim).isoformat(),
         "prerequisitos": prereqs, "divide_grupos": grupos_div, "num_grupos": turma.num_grupos,
-        "recursos_necessarios": [{"tipo": r.recurso_tipo, "quantidade": r.quantidade} for r in db.scalars(select(UCRecurso).where(UCRecurso.uc_id == uc.id))],
+        "recursos_necessarios": cache["rec"].get(uc.id, []) if cache is not None and "rec" in cache else
+        [{"tipo": r.recurso_tipo, "quantidade": r.quantidade} for r in db.scalars(select(UCRecurso).where(UCRecurso.uc_id == uc.id))],
     }
 
 
@@ -261,8 +298,10 @@ def matriz_oferta(db: Session, cenario_id: int | None, turma_ids: list[int] | No
     if turma_ids is not None:
         q = q.where(TurmaUC.turma_id.in_(turma_ids))
     res = []
-    for tuc in db.scalars(q.order_by(TurmaUC.turma_id, TurmaUC.id)):
-        info = situacao_carga_horaria(db, cenario_id, tuc)
+    tucs = db.scalars(q.order_by(TurmaUC.turma_id, TurmaUC.id)).all()
+    cache = preparar_carga(db, cenario_id, tucs)
+    for tuc in tucs:
+        info = situacao_carga_horaria(db, cenario_id, tuc, cache)
         if detalhar:
             uc = db.get(UnidadeCurricular, tuc.uc_id)
             turma = db.get(Turma, tuc.turma_id)

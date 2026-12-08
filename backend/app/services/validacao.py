@@ -831,10 +831,11 @@ def validar_cenario(db: Session, cenario_id: int) -> list[Ocorrencia]:
 
 def ocorrencias_pendencias(db: Session, cenario_id: int, turma_ucs: list[TurmaUC]) -> list[Ocorrencia]:
     """Alertas de UCs sem programação suficiente (risco de não conclusão)."""
-    from app.services.planejamento import situacao_carga_horaria  # import tardio (evita ciclo)
+    from app.services.planejamento import preparar_carga, situacao_carga_horaria  # import tardio (evita ciclo)
     res = []
+    cache = preparar_carga(db, cenario_id, turma_ucs)
     for tuc in turma_ucs:
-        info = situacao_carga_horaria(db, cenario_id, tuc)
+        info = situacao_carga_horaria(db, cenario_id, tuc, cache)
         if info["restante_h"] > 0.01 and tuc.situacao not in ("concluida", "cancelada"):
             res.append(Ocorrencia(ALERTA, "CH_PENDENTE",
                                   f"Turma {info['turma_codigo']} – UC {info['uc_codigo']}: {info['restante_h']:.1f} h ainda sem programação.",

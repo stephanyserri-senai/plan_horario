@@ -21,7 +21,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import Alocacao, Area, Curso, Instrutor, Turma, TurmaUC, UCPrerequisito, UnidadeCurricular
-from app.services.planejamento import situacao_carga_horaria
+from app.services.planejamento import preparar_carga, situacao_carga_horaria
 
 LIMIAR_FOLGA_DIAS = 7
 
@@ -62,10 +62,11 @@ def cronograma(db: Session, cenario_id: int, unidade_id: int | None = None, area
     areas = {a.id: a for a in db.scalars(select(Area))}
     ucs = {u.id: u for u in db.scalars(select(UnidadeCurricular).where(UnidadeCurricular.id.in_({t.uc_id for t, _, _ in linhas} or {-1})))}
 
+    cache = preparar_carga(db, cenario_id, [t for t, _, _ in linhas])  # antes: ~20 consultas por turma × UC
     itens_uc = []
     for tuc, turma, curso in linhas:
         uc = ucs[tuc.uc_id]
-        info = situacao_carga_horaria(db, cenario_id, tuc)
+        info = situacao_carga_horaria(db, cenario_id, tuc, cache)
         primeira, ultima = datas.get(tuc.id, (None, None))
         inicio_previsto = tuc.data_inicio or turma.data_inicio
         limite = date.fromisoformat(info["data_limite"])

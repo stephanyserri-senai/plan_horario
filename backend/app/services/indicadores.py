@@ -37,7 +37,7 @@ from app.models import (
     VersaoPlanejamento,
 )
 from app.services.calendario import Calendarios, combinar, minutos
-from app.services.planejamento import area_da_turma, instrutores_elegiveis, nivel_da_turma, situacao_carga_horaria
+from app.services.planejamento import area_da_turma, instrutores_elegiveis, nivel_da_turma, preparar_carga, situacao_carga_horaria
 
 DIAS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
 
@@ -323,8 +323,10 @@ def turmas_ucs(db: Session, cenario_id: int, data_referencia: date | None = None
         q = q.where(Turma.unidade_id.in_(unidades_permitidas))
     cal = Calendarios(db)
     linhas = []
-    for tuc in db.scalars(q.order_by(TurmaUC.turma_id, TurmaUC.id)):
-        info = situacao_carga_horaria(db, cenario_id, tuc)
+    tucs = db.scalars(q.order_by(TurmaUC.turma_id, TurmaUC.id)).all()
+    cache = preparar_carga(db, cenario_id, tucs)
+    for tuc in tucs:
+        info = situacao_carga_horaria(db, cenario_id, tuc, cache)
         turma = db.get(Turma, tuc.turma_id)
         uc = db.get(UnidadeCurricular, tuc.uc_id)
         limite = date.fromisoformat(info["data_limite"])

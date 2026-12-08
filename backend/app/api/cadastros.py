@@ -31,7 +31,21 @@ def _cfg(ent: str) -> dict:
     return ENTIDADES[ent]
 
 
-def serializar(obj, ent: str, ctx: Contexto | None = None) -> dict:
+def _ref(sess, M, id_):
+    """Registro de apoio (curso, versão, turno, unidade) para a serialização, guardado durante a requisição: as listas
+    serializam centenas de linhas e o mapa de identidade do SQLAlchemy não segura os objetos (referência fraca), então
+    sem isto cada linha refaz as mesmas consultas — na Vercel, longe do banco, a soma passava do tempo limite (504)."""
+    if id_ is None:
+        return None
+    cache = sess.info.setdefault("_refs_serializar", {})
+    k = (M, id_)
+    if k not in cache:
+        cache[k] = sess.get(M, id_)
+    return cache[k]
+
+
+def serializar(obj, ent: str, ctx: Contexto | None = None, leve: bool = False) -> dict:
+    """leve=True (listas suspensas): só o necessário para o rótulo, sem os dados extras de cada instrutor/turma."""
     cfg = ENTIDADES[ent]
     d = auditoria.snapshot(obj)
     for k in cfg.get("ocultar", []):
@@ -42,13 +56,13 @@ def serializar(obj, ent: str, ctx: Contexto | None = None) -> dict:
                 d[k] = None
     if ent == "ucs":
         d["tipos_ambiente_ids"] = [t.id for t in obj.tipos_ambiente]
-    if ent in ("instrutores", "ambientes") and getattr(obj, "id", None):
+    if ent in ("instrutores", "ambientes") and getattr(obj, "id", None) and not leve:
         from sqlalchemy.orm import object_session
         from app.models import AmbienteArea, InstrutorArea
         M, col = (InstrutorArea, InstrutorArea.instrutor_id) if ent == "instrutores" else (AmbienteArea, AmbienteArea.ambiente_id)
         sess = object_session(obj)
         d["areas_ids"] = sorted(sess.scalars(select(M.area_id).where(col == obj.id)).all()) if sess else []
-    if ent == "instrutores" and getattr(obj, "id", None):
+    if ent == "instrutores" and getattr(obj, "id", None) and not leve:
         from sqlalchemy.orm import object_session
         from app.api.portal import acesso_do_instrutor
         sess = object_session(obj)
@@ -57,25 +71,25 @@ def serializar(obj, ent: str, ctx: Contexto | None = None) -> dict:
     if ent in ("turnos", "areas") and getattr(obj, "unidade_id", None):
         from sqlalchemy.orm import object_session
         sess = object_session(obj)
-        un = sess.get(Unidade, obj.unidade_id) if sess else None
+        un = _ref(sess, Unidade, obj.unidade_id) if sess else None
         d["_unidade"] = un.nome.removeprefix("Unidade ") if un else ""
     if ent == "matrizes" and getattr(obj, "curso_id", None):
         from sqlalchemy.orm import object_session
         sess = object_session(obj)
-        curso = sess.get(Curso, obj.curso_id) if sess else None
+        curso = _ref(sess, Curso, obj.curso_id) if sess else None
         d["_etiqueta"] = etiqueta_versao(curso.codigo if curso else "", obj.versao, obj.tipo_oferta)
     if ent == "turmas" and getattr(obj, "curso_id", None):
         from sqlalchemy.orm import object_session
         sess = object_session(obj)
-        curso = sess.get(Curso, obj.curso_id) if sess else None
+        curso = _ref(sess, Curso, obj.curso_id) if sess else None
         d["_numero"], d["_tipo_oferta"] = _partes_codigo(curso.codigo if curso else "", obj.codigo or "")
-        mat = sess.get(MatrizCurricular, obj.matriz_id) if sess and getattr(obj, "matriz_id", None) else None
+        mat = _ref(sess, MatrizCurricular, obj.matriz_id) if sess and getattr(obj, "matriz_id", None) else None
         d["_versao_ppc"] = etiqueta_versao(curso.codigo if curso else "", mat.versao, mat.tipo_oferta) if mat else None
         d["_publico"] = mat.tipo_oferta if mat else None
         d["_curso_sigla"], d["_curso_nome"] = (curso.codigo, curso.nome) if curso else ("", "")
-        tn = sess.get(Turno, obj.turno_id) if sess and getattr(obj, "turno_id", None) else None
+        tn = _ref(sess, Turno, obj.turno_id) if sess and getattr(obj, "turno_id", None) else None
         d["_turno"], d["_turno_codigo"] = (tn.nome, tn.codigo) if tn else ("", "")
-        if getattr(obj, "modulos", None):
+        if getattr(obj, "modulos", None) and not leve:
             from app.services.modulos import previsao, separar_modulo
             _m, d["_numero"] = separar_modulo(d["_numero"])
             d["_modulos_previsao"] = previsao(obj)
@@ -752,7 +766,7 @@ def opcoes(ent: str, q: str | None = None, limite: int = 500, db: Session = Depe
     res = []
     filtrada = "filtro_unidade" in ctx.extra
     for o in db.scalars(stmt.limit(limite)):
-        s = serializar(o, ent, ctx)
+        s = serializar(o, ent, ctx, leve=True)
         rotulo = s["_rotulo"]
         if filtrada and s.get("_unidade") and rotulo.endswith(f" – {s['_unidade']}"):
             rotulo = rotulo[: -len(f" – {s['_unidade']}")]  # com uma unidade só na tela, o sufixo "– Porto" é redundante

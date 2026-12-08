@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from app.models import (Ambiente, AmbienteArea, Area, CompetenciaInstrutor, Curso, DisponibilidadeInstrutor, HabilitacaoInstrutor, Instrutor,
                         InstrutorArea, MatrizCurricular, TipoAmbiente, Turma, TurmaUC, Turno, UCPrerequisito, Unidade, UnidadeCurricular)
 from app.services import exportacao, indicadores
-from app.services.planejamento import situacao_carga_horaria
+from app.services.planejamento import preparar_carga, situacao_carga_horaria
 
 FONTE = "Arial"
 AZUL = PatternFill("solid", fgColor="1F4E79")
@@ -188,9 +188,11 @@ def horario_turmas(db: Session, cenario_id: int, turma_id: int | None = None, un
     _titulo(resumo, "Horário das turmas", f"{nome_cen} · cada turma tem sua aba, com a semana a semana e a carga horária das UCs")
     usados = {"resumo"}
     linhas_resumo = []
+    memo_carga: dict = {}
     for t in turmas:
         tucs = db.scalars(select(TurmaUC).where(TurmaUC.turma_id == t.id, TurmaUC.ativo.is_(True)).order_by(TurmaUC.id)).all()
-        infos = [situacao_carga_horaria(db, cenario_id, x) for x in tucs]
+        cache = preparar_carga(db, cenario_id, tucs) | {"_memo": memo_carga}
+        infos = [situacao_carga_horaria(db, cenario_id, x, cache) for x in tucs]
         tot = sum(i["total_h"] for i in infos)
         com = sum(i["realizada_h"] + i["programada_h"] for i in infos)
         aulas_t = por_turma.get(t.codigo, [])

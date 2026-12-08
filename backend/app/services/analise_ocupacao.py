@@ -369,6 +369,7 @@ def quadro_instrutores(db: Session, cenario_id: int, unidades=None, hoje: date |
     - Contratar vem da ocupação. A proporção de 5 instrutores para 4 turmas é um aviso, que pesa quando a folga dos
       instrutores não comporta mais uma turma (divisão preferida 3 + 2: duas UCs, uma com 3 dias e outra com 2)."""
     from app.services.planejamento import area_da_turma, nivel_atende, nivel_da_turma, situacao_carga_horaria
+    memo_carga: dict = {}  # contas por turno/turma guardadas entre as turmas (evita consultas repetidas)
     from app.services.regras_aula import limite_letivo_efetivo
     cen = db.get(CenarioPlanejamento, cenario_id)
     hoje = hoje or date.today()
@@ -404,7 +405,7 @@ def quadro_instrutores(db: Session, cenario_id: int, unidades=None, hoje: date |
         h_sem_horario = 0.0
         for tuc in db.scalars(select(TurmaUC).where(TurmaUC.turma_id == t.id, TurmaUC.ativo.is_(True),
                                                     TurmaUC.situacao.notin_(["concluida", "cancelada"]))):
-            sh = situacao_carga_horaria(db, cenario_id, tuc)["restante_h"]
+            sh = situacao_carga_horaria(db, cenario_id, tuc, memo_carga)["restante_h"]
             d["sem_horario_h"] += sh
             h_sem_horario += sh
         d["grade_h"] += sum(futuras) / 60
