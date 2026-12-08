@@ -127,6 +127,10 @@ UC transversal/técnica, substituição, solicitações, quadro 5:4...) estão e
 - Importação com erros: `confirmar` com `manter_erros` grava as linhas certas e devolve `pendente` (nova prévia só das linhas com erro,
   `opcoes.somente_linhas`); o pop-up `CorrigirErros` (Importacao.tsx) edita os campos (`brutos` + `sugestoes`), revalida via `remapear` com
   `opcoes.correcoes` ({linha: {campo: valor}}) e importa as que ficaram certas; "aplicar a todas as linhas com o mesmo valor" é padrão.
+- Desempenho (Vercel corta em 60 s → erro 504): nada de consulta por linha em listas. Leituras de apoio repetidas usam
+  `core/memo.memo(db, chave, fn)` (vale na requisição; limpa em flush/commit/rollback); `get_db` segura os registros lidos
+  (`db.segurar_registros`); carga de várias turma × UC com `planejamento.preparar_carga` + `situacao_carga_horaria(..., cache)`.
+  Páginas do frontend com `lazy()` no App.
 - Testes com data fixa: use a fixture `hoje_fixo` (conftest) para não depender do relógio.
 - Riscos: `services/resolucoes.sugerir` dá uma correção por caso (acao para `services/sugestoes.aplicar`); trocar sala e
   remarcar valem também com o horário publicado (ajuste operacional, como a substituição).
