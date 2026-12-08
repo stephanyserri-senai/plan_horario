@@ -741,3 +741,27 @@ def test_importa_as_prontas_e_corrige_as_com_erro_na_tela(db, mundo):
     assert r3["criados"] == 1 and r3["pendente"] is None
     db.expire_all()
     assert {i.nome for i in db.query(Instrutor).filter(Instrutor.matricula.in_(["Z1", "Z2", "Z3"]))} == {"Fulano", "Ciclano", "Beltrano"}
+
+
+def test_turma_htc_usa_a_versao_do_cliente_quando_o_curso_tem_sedu_e_pagante(db, mundo):
+    """Técnico é HTC: curso com versões por cliente (SEDU e PAGANTE) — o cliente no nome da turma decide; sem cliente, PAGANTE."""
+    from app.main import app
+    from app.models import Curso, MatrizCurricular, Turma
+    cur = Curso(codigo="ELTX", nome="Técnico em Eletrotécnica X")
+    db.add(cur); db.flush()
+    sedu = MatrizCurricular(curso_id=cur.id, versao="1", tipo_oferta="SEDU", situacao="vigente")
+    pag = MatrizCurricular(curso_id=cur.id, versao="1", tipo_oferta="PAGANTE", situacao="vigente")
+    ait = MatrizCurricular(curso_id=cur.id, versao="1", tipo_oferta="AIT", situacao="vigente")
+    db.add_all([sedu, pag, ait]); db.commit()
+    c = TestClient(app)
+    h = {"Authorization": "Bearer " + c.post("/api/auth/login", json={"email": "admin@teste", "senha": "senha-forte-1"}).json()["token"]}
+    csv = ("Código da turma;Nome da turma;Código do curso;Público / versão do curso;Unidade;Início;Término\n"
+           "HTC-ELTX-1;Eletrotécnica — SEDU;ELTX;HTC;U1;01/02/2027;07/07/2027\n"
+           "HTC-ELTX-2;Eletrotécnica — Cliente balcão;ELTX;HTC;U1;01/02/2027;07/07/2027\n").encode()
+    p = c.post("/api/importacao/previa", files={"arquivo": ("t.csv", csv, "text/csv")}, data={"tipo": "turmas"}, headers=h).json()
+    assert p["resumo"]["erro"] == 0, [i["erros"] for i in p["itens"]]
+    r = c.post(f"/api/importacao/{p['id']}/confirmar", json={"manter_erros": True}, headers=h).json()
+    assert r["criados"] == 2
+    db.expire_all()
+    t = {x.codigo: x.matriz_id for x in db.query(Turma).filter(Turma.codigo.in_(["HTC-ELTX-1", "HTC-ELTX-2"]))}
+    assert t == {"HTC-ELTX-1": sedu.id, "HTC-ELTX-2": pag.id}

@@ -786,6 +786,8 @@ def _preparar(db: Session, r: Resolvedor, tipo: str, v: dict) -> tuple[dict | No
             ms = db.scalars(select(MatrizCurricular).where(MatrizCurricular.curso_id == r.curso(v["curso_codigo"]), MatrizCurricular.ativo.is_(True),
                                                            MatrizCurricular.situacao != "encerrada")).all()
             do_pub = [m for m in ms if (m.tipo_oferta or "").upper() == pub] or ([m for m in ms if not m.tipo_oferta] if pub else [])
+            if not do_pub and pub == "HTC":
+                do_pub = _versao_tecnica(ms, v.get("nome") or "", A)
             m = (next((x for x in do_pub if x.situacao == "vigente"), None) or (do_pub[0] if do_pub else None)) if do_pub else \
                 (_matriz_padrao(db, r.curso(v["curso_codigo"])) if len({(x.tipo_oferta or "") for x in ms}) <= 1 else None)
             if m is not None:
@@ -1075,6 +1077,29 @@ def _texto_bruto(v) -> str:
     if isinstance(v, float) and v.is_integer():
         return str(int(v))
     return str(v).strip()
+
+
+PUBLICOS_NAO_TECNICOS = {"AIT", "AIB", "PAI", "QUA", "FIC", "NEM", "SESI"}
+
+
+def _versao_tecnica(ms: list, nome_turma: str, avisos: list) -> list:
+    """Turma técnica (público HTC) num curso cujas versões técnicas estão por cliente (SEDU, PAGANTE...):
+    o cliente citado no nome da turma decide ("— SEDU"); sem ele, a turma é de balcão (PAGANTE)."""
+    tec = [m for m in ms if (m.tipo_oferta or "").upper() not in PUBLICOS_NAO_TECNICOS]
+    pubs = {(m.tipo_oferta or "").upper() for m in tec}
+    if not tec:
+        return []
+    nome = _sem_acento_min(nome_turma).upper()
+    escolha = next((p for p in sorted(pubs, key=len, reverse=True) if p and re.search(rf"\b{re.escape(p)}\b", nome)), None)
+    if escolha is None and len(pubs) == 1:
+        escolha = next(iter(pubs))
+    if escolha is None and "PAGANTE" in pubs:
+        escolha = "PAGANTE"
+    if escolha is None:
+        return []
+    avisos.append(f"público HTC: o curso não tem versão HTC; usada a versão {escolha or 'sem público'} (técnico"
+                  + (", cliente no nome da turma)" if re.search(rf"\b{re.escape(escolha)}\b", nome) else ", turma de balcão)"))
+    return [m for m in tec if (m.tipo_oferta or "").upper() == escolha]
 
 
 def _sugestoes(db: Session, tipo: str) -> dict:
