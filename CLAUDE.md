@@ -18,7 +18,7 @@ UC transversal/técnica, substituição, solicitações, quadro 5:4...) estão e
   (UC de 20 h no matutino = 22 aulas). "hora_aula" (60 min) é só opção nas configurações.
 - Ausências do instrutor: PL (planejamento) e PJ (projeto) ficam na escola; TR (treinamento) libera das aulas
   (não é substituto possível e o gerador evita).
-- Curso com UMA sigla; versões da matriz por público (`matrizes_curriculares.tipo_oferta`, texto livre até 30: PAGANTE, SEDU, AIT, HTC…;
+- Curso com UMA sigla; versões da matriz por público (`matrizes_curriculares.tipo_oferta`, texto livre até 30: PAGANTE, SEDU, SESI, EMPRESA…;
   única por curso + versão + público); a turma escolhe a versão (`matriz_id` no formulário, filtrado pelo curso; vazio = `_matriz_padrao`);
   planilha de estrutura/turmas com a coluna "Público / versão do curso" (`oferta`). Sem pré-requisitos.
 - EPIs: cadastrados no curso (`epis_curso`); cada turma recebe o controle (`epis_turma`: quantidade, prazo, comprado/separado,
@@ -39,7 +39,10 @@ UC transversal/técnica, substituição, solicitações, quadro 5:4...) estão e
   é gerado por `scripts/gerar_semestre_demo_sql.py`.
 - Nunca expor chaves `service_role`, senhas ou segredos no frontend ou no repositório.
 - Toda alocação passa pela validação central (`backend/app/services/validacao.py`).
-- Turma: o público (SEDU, PAGANTE, aprendizagem…) é obrigatório quando o curso tem versões para mais de um (regra TURMA_PUBLICO;
+- Público ≠ modalidade: público = cliente da turma (PAGANTE = balcão, SEDU, SESI, EMPRESA; `registro.PUBLICOS_VERSAO`); HTC/AIT/AIB/NEM… = modalidade
+  (tipo de oferta, prefixo do código; `registro.TIPOS_OFERTA`). Importação de turma: modalidade na coluna do público é ignorada e, sem público,
+  vale o cliente no nome da turma, senão PAGANTE (`importacao._versao_pelo_cliente`).
+- Turma: o público (SEDU, PAGANTE, SESI, empresa…) é obrigatório quando o curso tem versões para mais de um (regra TURMA_PUBLICO;
   `cadastros._publicos_do_curso`; tela `VersaoDoCurso`: escolhe o público e depois a versão). Sábado do instrutor independe da
   jornada da semana: `disp_sabado` (M, V, MV ou vazio; `cadastros._gravar_sabado`; coluna "Sábado (M, V ou MV)" na planilha).
 - Turmas modulares: `turmas.modulos` (vazio = não modular) e `modulo_atual`; código `TIPO-SIGLA-MÓDULO-NÚMERO` (HTC-AIT-2-34).

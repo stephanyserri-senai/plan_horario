@@ -129,9 +129,11 @@ def catalogo() -> list[dict]:
           "A turma SEGUE A ESCOLA (calendário da unidade no turno dela) ou tem calendário PRÓPRIO (planilha importada só para ela).",
           ["importação do calendário", "calendário da turma", "gerador", "validação"])
     regra("TURMA_PUBLICO", "Turmas e dias", "obrigatoria", "Público da turma (desenho curricular)",
-          "Cada público — SEDU, pagante, aprendizagem, AIT… — tem o seu desenho curricular, mesmo no mesmo curso (mesma sigla). Ao "
-          "cadastrar ou importar uma turma de curso com versões para mais de um público (e sem versão para todos), é obrigatório escolher o público; a turma "
-          "recebe as UCs da versão daquele público.", ["cadastro de turmas", "importação"])
+          "O público é o cliente da turma — PAGANTE (balcão), SEDU, SESI, EMPRESA… — e cada um pode ter o seu desenho curricular, mesmo no "
+          "mesmo curso (mesma sigla). HTC, AIT, AIB, NEM… não são público: são a modalidade (tipo de oferta, prefixo do código da turma). Ao "
+          "cadastrar uma turma de curso com versões para mais de um público (e sem versão para todos), é obrigatório escolher o público; na "
+          "importação sem público, vale o cliente citado no nome da turma e, sem ele, PAGANTE (cliente balcão). A turma recebe as UCs da versão "
+          "daquele público.", ["cadastro de turmas", "importação"])
     regra("TURMA_FLEXIVEL", "Turmas e dias", "obrigatoria", "Exceção: aperfeiçoamento e empresas",
           "Só atendimentos específicos de aperfeiçoamento e turmas para empresas podem ter menos dias por semana (o treinamento costuma ser curto).",
           ["cadastro de turmas", "importação"], {"tipos_de_oferta": sorted(OFERTAS_FLEXIVEIS)})

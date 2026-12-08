@@ -376,7 +376,7 @@ def _derivar(db: Session, ent: str, dados: dict, obj=None) -> dict:
         if curso:
             trocou_curso = obj is None or ("curso_id" in d and int(d["curso_id"]) != obj.curso_id)
             if vazio("matriz_id") and trocou_curso:
-                # cada público (SEDU, PAGANTE, aprendizagem...) tem o seu desenho curricular: com mais de um, a turma escolhe
+                # cada público (SEDU, PAGANTE, SESI, empresa...) tem o seu desenho curricular: com mais de um, a turma escolhe
                 publicos = _publicos_do_curso(db, curso.id)
                 tipo_t = (d.get("_tipo_oferta") or "").strip().upper()
                 if len(publicos) > 1 and tipo_t not in publicos and "" not in publicos:
@@ -1105,7 +1105,7 @@ def nova_versao_matriz(id_: int, dados: dict = Body(...), db: Session = Depends(
     m = db.get(MatrizCurricular, id_)
     if m is None:
         raise NaoEncontrado("Matriz não encontrada.")
-    tipo = (dados.get("tipo_oferta", m.tipo_oferta) or "").strip().upper()[:30] or None  # público/versão (PAGANTE, SEDU, AIT...)
+    tipo = (dados.get("tipo_oferta", m.tipo_oferta) or "").strip().upper()[:30] or None  # público/versão (PAGANTE, SEDU, SESI, EMPRESA...)
     if not str(dados.get("versao") or "").strip():
         raise EntradaInvalida("Informe o nome da nova versão (ex.: 2027 ou 2027-AIT).")
     nova = MatrizCurricular(curso_id=m.curso_id, versao=str(dados["versao"]).strip(), vigencia_inicio=dados.get("vigencia_inicio") or None, situacao="rascunho",

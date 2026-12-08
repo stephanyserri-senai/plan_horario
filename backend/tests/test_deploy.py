@@ -744,7 +744,7 @@ def test_importa_as_prontas_e_corrige_as_com_erro_na_tela(db, mundo):
 
 
 def test_turma_htc_usa_a_versao_do_cliente_quando_o_curso_tem_sedu_e_pagante(db, mundo):
-    """Técnico é HTC: curso com versões por cliente (SEDU e PAGANTE) — o cliente no nome da turma decide; sem cliente, PAGANTE."""
+    """HTC é modalidade, não público: o público vem do cliente no nome da turma (SEDU); sem cliente, balcão = PAGANTE."""
     from app.main import app
     from app.models import Curso, MatrizCurricular, Turma
     cur = Curso(codigo="ELTX", nome="Técnico em Eletrotécnica X")

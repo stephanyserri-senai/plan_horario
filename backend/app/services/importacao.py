@@ -388,7 +388,7 @@ class Resolvedor:
         return self._get(("c", cod), lambda: self.db.scalar(select(Curso.id).where(func.lower(Curso.codigo) == cod.lower())))
 
     def matriz(self, curso_cod, versao, oferta=None):
-        """Versão da matriz do curso; com o público/versão (ex.: PAGANTE, SEDU, AIT), a daquele público."""
+        """Versão da matriz do curso; com o público/versão (ex.: PAGANTE, SEDU, SESI, EMPRESA), a daquele público."""
         cid = self.curso(curso_cod) if curso_cod else None
         of = (oferta or "").strip().upper() or None
 
@@ -783,11 +783,16 @@ def _preparar(db: Session, r: Resolvedor, tipo: str, v: dict) -> tuple[dict | No
             # sem a versão: a vigente do curso para o público (como no formulário); várias sem público definido = erro
             from app.api.cadastros import _matriz_padrao
             pub = (v.get("oferta") or "").strip().upper()
+            if pub in _modalidades() and not any((m.tipo_oferta or "").upper() == pub for m in db.scalars(select(MatrizCurricular).where(
+                    MatrizCurricular.curso_id == r.curso(v["curso_codigo"])))):
+                # HTC/AIT/AIB… na coluna do público: é a modalidade (prefixo do código), não o público
+                A.append(f"'{pub}' é modalidade (tipo de oferta), não público: o público vem do cliente da turma")
+                pub = v["oferta"] = ""
             ms = db.scalars(select(MatrizCurricular).where(MatrizCurricular.curso_id == r.curso(v["curso_codigo"]), MatrizCurricular.ativo.is_(True),
                                                            MatrizCurricular.situacao != "encerrada")).all()
             do_pub = [m for m in ms if (m.tipo_oferta or "").upper() == pub] or ([m for m in ms if not m.tipo_oferta] if pub else [])
-            if not do_pub and pub == "HTC":
-                do_pub = _versao_tecnica(ms, v.get("nome") or "", A)
+            if not do_pub and not pub and len({(x.tipo_oferta or "") for x in ms}) > 1:
+                do_pub = _versao_pelo_cliente(ms, v.get("nome") or "", A)
             m = (next((x for x in do_pub if x.situacao == "vigente"), None) or (do_pub[0] if do_pub else None)) if do_pub else \
                 (_matriz_padrao(db, r.curso(v["curso_codigo"])) if len({(x.tipo_oferta or "") for x in ms}) <= 1 else None)
             if m is not None:
@@ -806,6 +811,11 @@ def _preparar(db: Session, r: Resolvedor, tipo: str, v: dict) -> tuple[dict | No
             E.append(f"versão da matriz não informada e o curso {v['curso_codigo']} não tem uma versão em uso"
                      + (f" para o público {v['oferta']}" if v.get("oferta") else " (ou tem mais de um público: informe o público)"))
         mid = r.matriz(v["curso_codigo"], v["versao"], v.get("oferta")) if v.get("versao") else None
+        if not mid and v.get("versao") and v.get("oferta"):
+            # turma com público (ex.: PAGANTE) num curso cuja versão vale para todos os públicos
+            mid = r.matriz(v["curso_codigo"], v["versao"], None)
+            ms_v = db.scalars(select(MatrizCurricular).where(MatrizCurricular.id == mid)).all() if mid else []
+            mid = mid if ms_v and not ms_v[0].tipo_oferta else None
         uid = r.unidade(v["unidade_codigo"])
         if not mid and v.get("versao"):
             pubs = sorted({(t or "") for t in db.scalars(select(MatrizCurricular.tipo_oferta).where(
@@ -1079,27 +1089,28 @@ def _texto_bruto(v) -> str:
     return str(v).strip()
 
 
-PUBLICOS_NAO_TECNICOS = {"AIT", "AIB", "PAI", "QUA", "FIC", "NEM", "SESI"}
+def _modalidades() -> set[str]:
+    """HTC, AIT, AIB, NEM… — modalidade (tipo de oferta, prefixo do código), não público."""
+    from app.api.registro import TIPOS_OFERTA
+    return {t["valor"] for t in TIPOS_OFERTA} | {"HTC EAD"}
 
 
-def _versao_tecnica(ms: list, nome_turma: str, avisos: list) -> list:
-    """Turma técnica (público HTC) num curso cujas versões técnicas estão por cliente (SEDU, PAGANTE...):
+def _versao_pelo_cliente(ms: list, nome_turma: str, avisos: list) -> list:
+    """Curso com versões por público (cliente: SEDU, PAGANTE, SESI, EMPRESA…) e a turma sem o público:
     o cliente citado no nome da turma decide ("— SEDU"); sem ele, a turma é de balcão (PAGANTE)."""
-    tec = [m for m in ms if (m.tipo_oferta or "").upper() not in PUBLICOS_NAO_TECNICOS]
-    pubs = {(m.tipo_oferta or "").upper() for m in tec}
-    if not tec:
+    mods = _modalidades()
+    cand = [m for m in ms if (m.tipo_oferta or "").upper() not in mods] or ms
+    pubs = {(m.tipo_oferta or "").upper() for m in cand}
+    if not cand:
         return []
     nome = _sem_acento_min(nome_turma).upper()
-    escolha = next((p for p in sorted(pubs, key=len, reverse=True) if p and re.search(rf"\b{re.escape(p)}\b", nome)), None)
-    if escolha is None and len(pubs) == 1:
-        escolha = next(iter(pubs))
-    if escolha is None and "PAGANTE" in pubs:
-        escolha = "PAGANTE"
+    citado = next((p for p in sorted(pubs, key=len, reverse=True) if p and re.search(rf"\b{re.escape(p)}\b", nome)), None)
+    escolha = citado if citado is not None else (next(iter(pubs)) if len(pubs) == 1 else ("PAGANTE" if "PAGANTE" in pubs else None))
     if escolha is None:
         return []
-    avisos.append(f"público HTC: o curso não tem versão HTC; usada a versão {escolha or 'sem público'} (técnico"
-                  + (", cliente no nome da turma)" if re.search(rf"\b{re.escape(escolha)}\b", nome) else ", turma de balcão)"))
-    return [m for m in tec if (m.tipo_oferta or "").upper() == escolha]
+    avisos.append(f"público não informado: usada a versão {escolha or 'para todos os públicos'}"
+                  + (" (cliente no nome da turma)" if citado else " (turma de balcão = PAGANTE)" if escolha == "PAGANTE" else ""))
+    return [m for m in cand if (m.tipo_oferta or "").upper() == escolha]
 
 
 def _sugestoes(db: Session, tipo: str) -> dict:

@@ -17,7 +17,7 @@ function semCampos(meta: EntMeta | undefined, fixos: string[]): EntMeta | undefi
 
 type Edicao = { ent: "cursos" | "matrizes" | "ucs"; valores: any; fixos: string[]; titulo: string; copiarDe?: number };
 
-/** Cursos, matrizes e UCs por área: área → curso → versão (por público: PAGANTE, SEDU, AIT…) → UCs, com classificação e carga horária. */
+/** Cursos, matrizes e UCs por área: área → curso → versão (por público: PAGANTE, SEDU, SESI, EMPRESA…) → UCs, com classificação e carga horária. */
 export default function EstruturaCurricular({ visao = "estrutura" }: { visao?: string }) {
   const { pode, aviso } = useApp();
   const metas = useMeta();
@@ -169,7 +169,7 @@ export default function EstruturaCurricular({ visao = "estrutura" }: { visao?: s
       </div>}
 
       {!busca && !areaAtual && !curso && arv.dados && <>
-        <p className="sub">Escolha a área para ver os cursos; no curso ficam as versões (mesma sigla, um currículo por público — ex.: PAGANTE, SEDU, AIT) e as UCs.</p>
+        <p className="sub">Escolha a área para ver os cursos; no curso ficam as versões (mesma sigla, um currículo por público — ex.: PAGANTE, SEDU, SESI, EMPRESA) e as UCs.</p>
         <div className="cur-grade">
           {areas.map((a: any) => {
             const turmas = a.cursos.reduce((t: number, c: any) => t + c.turmas_ativas.length, 0);
@@ -224,7 +224,7 @@ export default function EstruturaCurricular({ visao = "estrutura" }: { visao?: s
         {curso.turmas_ativas.length > 0 && <div className="cur-turmas"><small className="mudo">Turmas em andamento:</small>
           {curso.turmas_ativas.map((t: string) => <span key={t} className="chip-area">{t}</span>)}</div>}
 
-        <h4 className="cur-sec">Versões da matriz <small className="mudo">— mesma sigla, uma versão por público quando o currículo muda (ex.: PAGANTE, SEDU, AIT)</small></h4>
+        <h4 className="cur-sec">Versões da matriz <small className="mudo">— mesma sigla, uma versão por público quando o currículo muda (ex.: PAGANTE, SEDU, SESI, EMPRESA)</small></h4>
         <div className="versoes" role="tablist" aria-label="Versões da matriz">
           {curso.versoes.map((v: any) => (
             <button key={v.id} role="tab" aria-selected={v.id === versaoId} className={`versao ${v.id === versaoId ? "ativa" : ""}`} onClick={() => setVersaoId(v.id)}>
@@ -562,7 +562,7 @@ function ListaCursos({ areas, cursos, abrir, editarCurso, novoCurso, editavel, r
   );
 }
 
-/** Versões da matriz e as UCs de cada uma: cada versão (por público: PAGANTE, SEDU, AIT…) tem a sua lista de UCs; abra a versão para ver,
+/** Versões da matriz e as UCs de cada uma: cada versão (por público: PAGANTE, SEDU, SESI, EMPRESA…) tem a sua lista de UCs; abra a versão para ver,
  * incluir, editar, retirar ou reativar as UCs dela. */
 function ListaVersoes({ areas, cursos, abrir, editarVersao, editarUC, novaUC, concluirVersao, editavel, rev, mudou, filtroCurso, areaSel, limparFiltro }: PropsLista) {
   const { aviso } = useApp();
@@ -607,7 +607,7 @@ function ListaVersoes({ areas, cursos, abrir, editarVersao, editarUC, novaUC, co
         <Chips valor={filtro} mudar={setFiltro} op={[["", "Todas"], ["vigente", "Vigentes"], ["rascunho", "Rascunho"], ["encerrada", "Encerradas"],
           ["cert", "🎓 Com UC que exige certificação"], ["fragil", `⚠ Com UC de 0 ou 1 instrutor${nFrageis ? ` (${nFrageis})` : ""}`]]} />
       </div>
-      <p className="sub">Cada curso tem uma matriz e, quando o currículo muda para um público (ex.: PAGANTE, SEDU, AIT), uma versão própria com a mesma sigla — cada versão tem a sua
+      <p className="sub">Cada curso tem uma matriz e, quando o currículo muda para um público (ex.: PAGANTE, SEDU, SESI, EMPRESA), uma versão própria com a mesma sigla — cada versão tem a sua
         lista de UCs. Clique na versão para ver as UCs dela. Para criar uma versão, abra o curso e use “+ Nova versão” (copia as UCs).</p>
       <ul className="lst">
         {versoes.map((v: any) => {

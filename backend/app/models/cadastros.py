@@ -205,7 +205,7 @@ class MatrizCurricular(TimestampMixin, Base):
     versao: Mapped[str] = mapped_column(String(30))
     vigencia_inicio: Mapped[date | None] = mapped_column(Date)
     situacao: Mapped[str] = mapped_column(String(20), default="rascunho")  # rascunho|vigente|encerrada
-    # público/versão do curso (ex.: PAGANTE, SEDU, AIT, HTC): mesma sigla, currículos diferentes; vazio = vale para todos
+    # público/versão do curso (ex.: PAGANTE, SEDU, SESI, EMPRESA): mesma sigla, currículos diferentes; vazio = vale para todos
     tipo_oferta: Mapped[str | None] = mapped_column(String(30))
     matriz_origem_id: Mapped[int | None] = mapped_column(ForeignKey("matrizes_curriculares.id"))
     ativo: Mapped[bool] = mapped_column(Boolean, default=True)

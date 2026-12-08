@@ -54,7 +54,7 @@ ENTIDADES: dict[str, dict] = {
     "turmas": {"model": Turma, "rotulo": "Turmas", "grupo": "Acadêmico", "label": "{codigo} – {nome}", "busca": ["codigo", "nome", "restricoes"], "unidade_col": "unidade_id", "obrigatorios": ["area_id"],
                "dias": ["dias_possiveis", "dias_ead"], "ocultar": ["simulacao_id"],
                "extras": {"_numero": {"tipo": "string", "rotulo": "Número da turma"},
-                          "_tipo_oferta": {"tipo": "oferta", "rotulo": "Tipo de oferta"}},
+                          "_tipo_oferta": {"tipo": "oferta", "rotulo": "Modalidade (tipo de oferta)"}},
                "opcoes": {"situacao": ["planejada", "em_andamento", "concluida", "cancelada"], "calendario_modo": ["escola", "proprio"]}},
     "turma_ucs": {"model": TurmaUC, "rotulo": "Ofertas (turma × UC)", "grupo": "Acadêmico", "label": "{turma_id}/{uc_id}", "busca": [],
                   "opcoes": {"situacao": ["prevista", "ofertada", "em_execucao", "concluida", "pendente", "cancelada"]}},
@@ -86,16 +86,14 @@ TIPOS_OFERTA = [
     {"valor": "ESP", "rotulo": "ESP – Especialização técnica"},
 ]
 
-# Público/versão do mesmo curso (mesma sigla, currículos diferentes): sugestões; vale qualquer outro nome
+# Público da versão do curso = o CLIENTE da turma (mesma sigla, currículos diferentes); vale qualquer outro nome.
+# HTC, AIT, AIB, NEM… NÃO são público: são a modalidade (tipo de oferta, prefixo do código da turma — TIPOS_OFERTA).
 PUBLICOS_VERSAO = [
-    {"valor": "PAGANTE", "rotulo": "PAGANTE – aluno pagante"},
+    {"valor": "PAGANTE", "rotulo": "PAGANTE – aluno pagante (cliente balcão)"},
     {"valor": "SEDU", "rotulo": "SEDU – parceria com a Secretaria de Educação"},
-    {"valor": "AIT", "rotulo": "AIT – Aprendizagem industrial técnica"},
-    {"valor": "AIB", "rotulo": "AIB – Aprendizagem industrial básica"},
-    {"valor": "HTC", "rotulo": "HTC – Habilitação técnica"},
+    {"valor": "SESI", "rotulo": "SESI – parceria SESI (Novo Ensino Médio)"},
+    {"valor": "EMPRESA", "rotulo": "EMPRESA – turma paga por empresa (Vale, mista…)"},
     {"valor": "GRATUIDADE", "rotulo": "GRATUIDADE – vagas gratuitas"},
-    {"valor": "EMP", "rotulo": "EMP – Turma para empresa"},
-    {"valor": "QUA", "rotulo": "QUA – Qualificação profissional"},
 ]
 
 # Formulários enxutos: o que aparece de cara, o que fica em "Mais opções" e (implícito) o que é
@@ -112,8 +110,8 @@ FORMULARIOS: dict[str, dict] = {
                          "codigo": "Usada no código das turmas: tipo de oferta + sigla + número = HTC-ELT-12.",
                          "area_id": "A unidade é a da área."}},
     "matrizes": {"principais": ["curso_id", "versao", "tipo_oferta", "vigencia_inicio", "situacao"], "avancados": ["matriz_origem_id"],
-                 "rotulos": {"tipo_oferta": "Público / versão do curso (ex.: PAGANTE, SEDU, AIT)"},
-                 "ajuda": {"tipo_oferta": "O curso tem uma sigla só (ex.: ELT); cada público com currículo próprio — PAGANTE, SEDU, AIT… — é uma "
+                 "rotulos": {"tipo_oferta": "Público / versão do curso (ex.: PAGANTE, SEDU, SESI, EMPRESA)"},
+                 "ajuda": {"tipo_oferta": "O curso tem uma sigla só (ex.: ELT); cada público com currículo próprio — PAGANTE, SEDU, SESI, EMPRESA… — é uma "
                                           "versão. Vazio = vale para todos."}},
     "ucs": {"principais": ["matriz_id", "codigo", "nome", "carga_horaria_total", "carga_horaria_ead", "carga_horaria_presencial", "ch_teorica", "ch_pratica",
                            "modalidade", "categoria", "encontros_semanais", "tipos_ambiente_ids", "sequencia", "certificacao_exigida"],
@@ -142,7 +140,7 @@ FORMULARIOS: dict[str, dict] = {
                               "dias_possiveis", "dias_ead"],
                "avancados": ["nome", "num_grupos", "prioridade", "necessidades_acessibilidade", "restricoes", "situacao", "calendario_modo", "calendario_id"],
                "rotulos": {"calendario_modo": "Calendário (escola = segue a unidade no turno da turma; proprio = o calendário escolhido)",
-                           "calendario_id": "Calendário próprio da turma", "dias_possiveis": "Dias de aula", "dias_ead": "Dias EAD (turma 80-20)", "matriz_id": "Versão do curso (PAGANTE, SEDU, AIT…)",
+                           "calendario_id": "Calendário próprio da turma", "dias_possiveis": "Dias de aula", "dias_ead": "Dias EAD (turma 80-20)", "matriz_id": "Versão do curso (PAGANTE, SEDU, SESI, EMPRESA…)",
                            "nome": "Nome (padrão: gerado a partir do curso)", "modulos": "Turma modular? Quantos módulos",
                            "modulo_atual": "Módulo em curso"},
                "ajuda": {"matriz_id": "Mesma sigla, versões por público: escolha a da turma (ex.: SEDU). Vazio = a vigente do tipo de oferta, senão a geral.",
