@@ -10,6 +10,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.memo import memo
 from app.models import AmbienteArea, Ambiente, Instrutor, InstrutorArea
 
 
@@ -18,9 +19,11 @@ def areas_do_recurso(db: Session, obj) -> tuple[bool, set[int]]:
     if obj is None:
         return True, set()
     if isinstance(obj, Instrutor):
-        extras = db.scalars(select(InstrutorArea.area_id).where(InstrutorArea.instrutor_id == obj.id)).all()
+        extras = memo(db, ("areas_instrutor", obj.id),
+                      lambda: db.scalars(select(InstrutorArea.area_id).where(InstrutorArea.instrutor_id == obj.id)).all())
     elif isinstance(obj, Ambiente):
-        extras = db.scalars(select(AmbienteArea.area_id).where(AmbienteArea.ambiente_id == obj.id)).all()
+        extras = memo(db, ("areas_ambiente", obj.id),
+                      lambda: db.scalars(select(AmbienteArea.area_id).where(AmbienteArea.ambiente_id == obj.id)).all())
     else:
         extras = []
     areas = set(extras) | ({obj.area_id} if obj.area_id else set())

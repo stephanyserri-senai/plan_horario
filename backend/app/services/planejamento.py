@@ -27,6 +27,7 @@ from app.models import (
     UCRecurso,
     UnidadeCurricular,
 )
+from app.core.memo import memo
 from app.services.areas import recurso_atende
 from app.services.carga_uc import ch_presencial
 from app.services.calendario import minutos
@@ -35,6 +36,10 @@ from app.services.calendario import minutos
 def minutos_por_periodo(db: Session, unidade_id: int, turno_id: int | None = None, curso_id: int | None = None) -> float:
     """Carga horária (minutos) que uma aula/período vale: 60 em hora-aula; senão, a duração média das aulas do turno
     (55 min de dia, 50 à noite) ou, sem turno, da unidade."""
+    return memo(db, ("minutos_por_periodo", unidade_id, turno_id, curso_id), lambda: _minutos_por_periodo(db, unidade_id, turno_id, curso_id))
+
+
+def _minutos_por_periodo(db: Session, unidade_id: int, turno_id: int | None, curso_id: int | None) -> float:
     from app.services.regras_aula import hora_aula, regras_do_curso
     if hora_aula(regras_do_curso(db, curso_id)):
         return 60.0
@@ -102,6 +107,13 @@ def dias_com_ead(dias_possiveis, dias_ead, ead_antes=None) -> list[int]:
     return sorted(dias - ead)
 
 
+def unidades_do_instrutor(db: Session, inst) -> set[int]:
+    """Unidade principal e as outras em que o instrutor atua (guardado durante a requisição)."""
+    extras = memo(db, ("unidades_instrutor", inst.id),
+                  lambda: db.scalars(select(InstrutorUnidade.unidade_id).where(InstrutorUnidade.instrutor_id == inst.id)).all())
+    return {inst.unidade_id, *extras}
+
+
 def nivel_atende(nivel_instrutor: str | None, nivel_turma: str | None) -> bool:
     return not (nivel_turma == "tecnico" and (nivel_instrutor or "tecnico") == "basico")
 
@@ -109,10 +121,10 @@ def nivel_atende(nivel_instrutor: str | None, nivel_turma: str | None) -> bool:
 def _tem_certificacao(db: Session, instrutor_id: int, uc: UnidadeCurricular, na_data: date) -> bool:
     if not uc.certificacao_exigida:
         return True
-    return bool(db.scalar(select(func.count()).select_from(HabilitacaoInstrutor).where(
+    return memo(db, ("certificacao", instrutor_id, uc.certificacao_exigida.strip().lower(), na_data), lambda: bool(db.scalar(select(func.count()).select_from(HabilitacaoInstrutor).where(
         HabilitacaoInstrutor.instrutor_id == instrutor_id, HabilitacaoInstrutor.ativo.is_(True),
         func.lower(HabilitacaoInstrutor.nome) == uc.certificacao_exigida.strip().lower(),
-        (HabilitacaoInstrutor.valido_ate.is_(None)) | (HabilitacaoInstrutor.valido_ate >= na_data))))
+        (HabilitacaoInstrutor.valido_ate.is_(None)) | (HabilitacaoInstrutor.valido_ate >= na_data)))))
 
 
 def instrutores_elegiveis(db: Session, uc: UnidadeCurricular, unidade_id: int, na_data: date | None = None, area_id: int | None = None,
@@ -121,10 +133,15 @@ def instrutores_elegiveis(db: Session, uc: UnidadeCurricular, unidade_id: int, n
     (instrutor básico não entra em turma técnica) e, se informada, pela área da turma (instrutor sem área definida é aceito).
     UC TRANSVERSAL: qualquer instrutor ativo da unidade pode dar (sem competência, área ou nível); só a certificação exigida vale."""
     na_data = na_data or date.today()
+    # cópia: quem chama pode alterar a lista/os itens sem mexer no que ficou guardado
+    return [dict(x) for x in memo(db, ("elegiveis", uc.id, unidade_id, na_data, area_id, nivel), lambda: _instrutores_elegiveis(db, uc, unidade_id, na_data, area_id, nivel))]
+
+
+def _instrutores_elegiveis(db: Session, uc: UnidadeCurricular, unidade_id: int, na_data: date, area_id: int | None, nivel: str | None) -> list[dict]:
     if getattr(uc, "categoria", "tecnica") == "transversal":
         res = []
         for inst in db.scalars(select(Instrutor).where(Instrutor.ativo.is_(True), Instrutor.situacao == "ativo").order_by(Instrutor.nome)):
-            unidades = {inst.unidade_id, *db.scalars(select(InstrutorUnidade.unidade_id).where(InstrutorUnidade.instrutor_id == inst.id))}
+            unidades = unidades_do_instrutor(db, inst)
             if unidade_id not in unidades or not _tem_certificacao(db, inst.id, uc, na_data):
                 continue
             res.append({"id": inst.id, "nome": inst.nome, "matricula": inst.matricula, "nivel": "pleno", "area_id": inst.area_id,
@@ -145,7 +162,7 @@ def instrutores_elegiveis(db: Session, uc: UnidadeCurricular, unidade_id: int, n
             continue
         if not nivel_atende(inst.nivel, nivel):
             continue
-        unidades = {inst.unidade_id, *db.scalars(select(InstrutorUnidade.unidade_id).where(InstrutorUnidade.instrutor_id == inst.id))}
+        unidades = unidades_do_instrutor(db, inst)
         if unidade_id not in unidades:
             continue
         if not _tem_certificacao(db, inst.id, uc, na_data):
@@ -169,15 +186,20 @@ def ambientes_compativeis(db: Session, uc: UnidadeCurricular, turma: Turma, grup
     tipos = {t.id for t in uc.tipos_ambiente} if not so_convencionais else set()
     tamanho = turma.qtd_alunos if not grupo_dividido else math.ceil(turma.qtd_alunos / max(turma.num_grupos, 1))
     reqs = db.scalars(select(UCRecurso).where(UCRecurso.uc_id == uc.id)).all() if not so_convencionais else []
-    moveis = defaultdict(int)
-    for r in db.scalars(select(Recurso).where(Recurso.unidade_id == turma.unidade_id, Recurso.movel.is_(True),
-                                              Recurso.ativo.is_(True), Recurso.situacao == "disponivel")):
-        moveis[r.tipo] += r.quantidade_total
+    def _moveis():
+        m = defaultdict(int)
+        for r in db.scalars(select(Recurso).where(Recurso.unidade_id == turma.unidade_id, Recurso.movel.is_(True),
+                                                  Recurso.ativo.is_(True), Recurso.situacao == "disponivel")):
+            m[r.tipo] += r.quantidade_total
+        return m
+    moveis = memo(db, ("recursos_moveis", turma.unidade_id), _moveis)
     res = []
     area_turma = area_da_turma(db, turma)
-    especializados = {t.id for t in db.scalars(select(TipoAmbiente).where(TipoAmbiente.especializado.is_(True)))}
-    for amb in db.scalars(select(Ambiente).where(Ambiente.unidade_id == turma.unidade_id, Ambiente.ativo.is_(True),
-                                                 Ambiente.situacao == "operacional")):
+    especializados = memo(db, ("tipos_especializados",),
+                          lambda: {t.id for t in db.scalars(select(TipoAmbiente).where(TipoAmbiente.especializado.is_(True)))})
+    ambs = memo(db, ("ambientes_operacionais", turma.unidade_id), lambda: db.scalars(select(Ambiente).where(
+        Ambiente.unidade_id == turma.unidade_id, Ambiente.ativo.is_(True), Ambiente.situacao == "operacional")).all())
+    for amb in ambs:
         if amb.tipo_ambiente_id in especializados and not recurso_atende(db, amb, area_turma):
             continue  # laboratório especializado que não atende a área da turma
         if so_convencionais and amb.tipo_ambiente_id in especializados:
@@ -188,10 +210,13 @@ def ambientes_compativeis(db: Session, uc: UnidadeCurricular, turma: Turma, grup
             continue
         if turma.necessidades_acessibilidade and not amb.acessivel:
             continue
-        fixos = defaultdict(int)
-        for tipo, q in db.execute(select(Recurso.tipo, RecursoAmbiente.quantidade).join(RecursoAmbiente, RecursoAmbiente.recurso_id == Recurso.id)
-                                  .where(RecursoAmbiente.ambiente_id == amb.id, Recurso.ativo.is_(True))):
-            fixos[tipo] += q
+        def _fixos(amb_id=amb.id):
+            f = defaultdict(int)
+            for tipo, q in db.execute(select(Recurso.tipo, RecursoAmbiente.quantidade).join(RecursoAmbiente, RecursoAmbiente.recurso_id == Recurso.id)
+                                      .where(RecursoAmbiente.ambiente_id == amb_id, Recurso.ativo.is_(True))):
+                f[tipo] += q
+            return f
+        fixos = memo(db, ("recursos_fixos", amb.id), _fixos)
         faltantes = {r.recurso_tipo: r.quantidade - fixos.get(r.recurso_tipo, 0) for r in reqs if fixos.get(r.recurso_tipo, 0) < r.quantidade}
         if any(moveis.get(t, 0) < q for t, q in faltantes.items()):
             continue
@@ -209,6 +234,9 @@ def preparar_carga(db: Session, cenario_id: int | None, tucs: list) -> dict:
     tuc_ids = [t.id for t in tucs]
     uc_ids = list({t.uc_id for t in tucs})
     cache: dict = {"aloc": defaultdict(list), "prereq": defaultdict(list), "rec": defaultdict(list)}
+    # turmas e UCs carregadas de uma vez e seguradas aqui: com elas vivas, db.get(Turma/UC) não volta ao banco
+    cache["_vivos"] = (db.scalars(select(Turma).where(Turma.id.in_({t.turma_id for t in tucs} or {-1}))).all(),
+                       db.scalars(select(UnidadeCurricular).where(UnidadeCurricular.id.in_(uc_ids or [-1]))).all())
     if cenario_id and tuc_ids:
         for tid, st, m, g in db.execute(select(Alocacao.turma_uc_id, Alocacao.status, Alocacao.minutos_aula, Alocacao.grupo).where(
                 Alocacao.cenario_id == cenario_id, Alocacao.status != "cancelada", Alocacao.turma_uc_id.in_(tuc_ids))):
@@ -227,7 +255,7 @@ def situacao_carga_horaria(db: Session, cenario_id: int | None, tuc: TurmaUC, ca
     """cache (opcional, listas grandes como o cronograma e o Início): aulas, pré-requisitos e recursos já carregados de uma vez
     ({"aloc": {tuc_id: [(status, minutos, grupo)]}, "prereq": {uc_id: [códigos]}, "rec": {uc_id: [...]}}) e memória das contas
     por turno/turma; sem ele, cada turma × UC consultava o banco ~20 vezes (o Início estourava o tempo da Vercel: erro 504)."""
-    memo = cache.setdefault("_memo", {}) if cache is not None else {}
+    contas = cache.setdefault("_memo", {}) if cache is not None else {}
     turma = db.get(Turma, tuc.turma_id)
     uc = db.get(UnidadeCurricular, tuc.uc_id)
     realizada_min = float(tuc.ch_realizada or 0) * 60
@@ -257,13 +285,13 @@ def situacao_carga_horaria(db: Session, cenario_id: int | None, tuc: TurmaUC, ca
     total_h = ch_presencial(uc)  # o que vira aula: só a carga presencial
     restante_h = max(total_h - (realizada_min + programada_min) / 60, 0)
     k_mpp = ("mpp", turma.unidade_id, turma.turno_id, turma.curso_id)
-    if k_mpp not in memo:
-        memo[k_mpp] = minutos_por_periodo(db, turma.unidade_id, turma.turno_id, turma.curso_id)
-    mpp = memo[k_mpp]
+    if k_mpp not in contas:
+        contas[k_mpp] = minutos_por_periodo(db, turma.unidade_id, turma.turno_id, turma.curso_id)
+    mpp = contas[k_mpp]
     k_ti = ("turno_inteiro", turma.turno_id, tuple(turma.dias_possiveis or [0]))  # depende só do turno e dos dias
-    if k_ti not in memo:
-        memo[k_ti] = aulas_do_turno_inteiro(db, turma)
-    ppe = memo[k_ti] or uc.duracao_bloco_periodos
+    if k_ti not in contas:
+        contas[k_ti] = aulas_do_turno_inteiro(db, turma)
+    ppe = contas[k_ti] or uc.duracao_bloco_periodos
     horas_encontro = ppe * mpp / 60
     encontros_necessarios = math.ceil(restante_h / horas_encontro - 1e-9) if horas_encontro else 0
     prereqs = cache["prereq"].get(uc.id, []) if cache is not None and "prereq" in cache else db.scalars(

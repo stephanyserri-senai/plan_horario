@@ -17,6 +17,7 @@ import math
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.memo import memo
 from app.models import Configuracao, PeriodoHorario
 from app.services.calendario import minutos
 
@@ -25,8 +26,10 @@ CHAVE = "regras_aula"
 
 
 def regras_aula(db: Session) -> dict:
-    cfg = db.get(Configuracao, CHAVE)
-    return {**PADRAO, **(cfg.valor if cfg and isinstance(cfg.valor, dict) else {})}
+    def ler():
+        cfg = db.get(Configuracao, CHAVE)
+        return dict(cfg.valor) if cfg and isinstance(cfg.valor, dict) else {}
+    return {**PADRAO, **memo(db, ("regras_aula",), ler)}
 
 
 def regras_do_curso(db: Session, curso_id: int | None, base: dict | None = None) -> dict:
@@ -35,9 +38,9 @@ def regras_do_curso(db: Session, curso_id: int | None, base: dict | None = None)
     regras = dict(base) if base is not None else regras_aula(db)
     if curso_id:
         from app.models import Curso
-        c = db.get(Curso, curso_id)
-        if c is not None and getattr(c, "contagem_aula", None) in ("hora_aula", "relogio"):
-            regras["contagem"] = c.contagem_aula
+        cont = memo(db, ("contagem_curso", curso_id), lambda: getattr(db.get(Curso, curso_id), "contagem_aula", None))
+        if cont in ("hora_aula", "relogio"):
+            regras["contagem"] = cont
     return regras
 
 
@@ -63,8 +66,9 @@ def periodos_do_turno(db: Session, turno_id: int | None, dia_semana: int) -> lis
     """Períodos regulares (não excepcionais) do turno no dia da semana, em ordem."""
     if not turno_id:
         return []
-    ps = db.scalars(select(PeriodoHorario).where(PeriodoHorario.turno_id == turno_id, PeriodoHorario.ativo.is_(True),
-                                                 PeriodoHorario.excepcional.is_(False)).order_by(PeriodoHorario.ordem)).all()
+    ps = memo(db, ("periodos_turno", turno_id), lambda: db.scalars(select(PeriodoHorario).where(
+        PeriodoHorario.turno_id == turno_id, PeriodoHorario.ativo.is_(True), PeriodoHorario.excepcional.is_(False))
+        .order_by(PeriodoHorario.ordem)).all())
     return [p for p in ps if dia_semana in (p.dias_semana or [])]
 
 

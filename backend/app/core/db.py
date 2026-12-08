@@ -1,6 +1,6 @@
 from contextlib import contextmanager
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.pool import NullPool
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -51,6 +51,20 @@ def reset_engine(url: str | None = None):
     return _engine
 
 
+def segurar_registros(db: Session) -> None:
+    """A sessão da requisição segura os registros que leu até o fim (o mapa de identidade do SQLAlchemy só guarda
+    referência fraca). Sem isso, cada db.get(Curso, id) repetido numa lista voltava ao banco — centenas de consultas
+    por tela e, na Vercel, erro 504. A sessão vive só durante a requisição, então a memória volta ao fechar."""
+    db.info["_segura"] = []
+
+
+@event.listens_for(Session, "loaded_as_persistent")
+def _segurar(sess, instance):
+    lista = sess.info.get("_segura")
+    if lista is not None:
+        lista.append(instance)
+
+
 def SessionLocal() -> Session:
     get_engine()
     return _SessionLocal()
@@ -58,10 +72,12 @@ def SessionLocal() -> Session:
 
 def get_db():
     db = SessionLocal()
+    segurar_registros(db)
     try:
         yield db
     finally:
         db.close()
+        db.info.pop("_segura", None)
 
 
 @contextmanager

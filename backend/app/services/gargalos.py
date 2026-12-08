@@ -52,6 +52,7 @@ def _fator(p) -> float:
     """Converte minutos de relógio de um período em minutos de carga horária."""
     dur = minutos(p.hora_fim) - minutos(p.hora_inicio)
     return 60 / dur if _HORA_AULA["ativo"] and dur > 0 else 1.0
+from app.core.memo import memo
 from app.services.planejamento import ambientes_compativeis, area_da_turma, instrutores_elegiveis, nivel_da_turma, preparar_carga, situacao_carga_horaria
 
 
@@ -77,7 +78,8 @@ class Demanda:
 
 
 def _horas_turno_ambiente(db, amb: Ambiente, turno_id: int, periodos: list[PeriodoHorario]) -> float:
-    disp = db.scalars(select(DisponibilidadeAmbiente).where(DisponibilidadeAmbiente.ambiente_id == amb.id)).all()
+    disp = memo(db, ("disp_ambiente", amb.id),
+                lambda: db.scalars(select(DisponibilidadeAmbiente).where(DisponibilidadeAmbiente.ambiente_id == amb.id)).all())
     total = 0
     for p in periodos:
         if p.turno_id != turno_id:

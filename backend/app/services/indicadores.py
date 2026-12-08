@@ -325,13 +325,18 @@ def turmas_ucs(db: Session, cenario_id: int, data_referencia: date | None = None
     linhas = []
     tucs = db.scalars(q.order_by(TurmaUC.turma_id, TurmaUC.id)).all()
     cache = preparar_carga(db, cenario_id, tucs)
+    aulas_por_tuc = defaultdict(list)  # todas as aulas de uma vez (antes: uma consulta por turma × UC)
+    for a in db.scalars(select(Alocacao).where(Alocacao.cenario_id == cenario_id, Alocacao.status != "cancelada",
+                                               Alocacao.turma_uc_id.in_([t.id for t in tucs] or [-1]))):
+        aulas_por_tuc[a.turma_uc_id].append(a)
+    nomes_todos = {i.id: i.nome for i in db.scalars(select(Instrutor).where(
+        Instrutor.id.in_({a.instrutor_id for ls in aulas_por_tuc.values() for a in ls if a.instrutor_id} or {-1})))}
     for tuc in tucs:
         info = situacao_carga_horaria(db, cenario_id, tuc, cache)
         turma = db.get(Turma, tuc.turma_id)
         uc = db.get(UnidadeCurricular, tuc.uc_id)
         limite = date.fromisoformat(info["data_limite"])
-        aulas = db.scalars(select(Alocacao).where(Alocacao.cenario_id == cenario_id, Alocacao.turma_uc_id == tuc.id,
-                                                  Alocacao.status != "cancelada")).all()
+        aulas = aulas_por_tuc.get(tuc.id, [])
         # capacidade restante estimada: dias letivos da turma até o prazo × encontros/semana (reposições de sábado não empurram o início)
         inicio_restante = max(data_referencia, max((a.data for a in aulas if a.origem != "reposicao"), default=data_referencia) + timedelta(days=1),
                               date.fromisoformat(info["data_inicio"]))
@@ -352,7 +357,7 @@ def turmas_ucs(db: Session, cenario_id: int, data_referencia: date | None = None
         for a in aulas:
             dist[DIAS[a.data.weekday()]] += a.minutos_aula / 60
         elegiveis = instrutores_elegiveis(db, uc, turma.unidade_id, data_referencia, area_da_turma(db, turma), nivel=nivel_da_turma(db, turma))
-        nomes_inst = {i.id: i.nome for i in db.scalars(select(Instrutor).where(Instrutor.id.in_({x.instrutor_id for x in aulas if x.instrutor_id})))} if aulas else {}
+        nomes_inst = {x.instrutor_id: nomes_todos[x.instrutor_id] for x in aulas if x.instrutor_id in nomes_todos}
         info.update({
             "turma_nome": turma.nome, "instrutores": sorted(set(nomes_inst.values())),
             "proxima_aula": (lambda d: d.isoformat() if d else None)(min((a.data for a in aulas if a.data >= data_referencia and a.status == "programada"), default=None)),

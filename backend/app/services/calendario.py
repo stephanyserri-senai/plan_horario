@@ -99,12 +99,15 @@ class Calendarios:
 
     def aulas_extras(self, turma_id: int) -> set[date]:
         """Dias de aula extra (reposição) do calendário próprio da turma."""
-        chave = ("extra", turma_id)
-        if chave not in self._exc:
+        if "extras_todas" not in self._exc:  # todas as turmas numa consulta só (antes: uma por turma)
+            from collections import defaultdict
             from app.models import AgendaTurma
-            self._exc[chave] = set(self.db.scalars(select(AgendaTurma.data).where(
-                AgendaTurma.turma_id == turma_id, AgendaTurma.tipo == "aula_extra", AgendaTurma.status != "cancelada")))
-        return self._exc[chave]
+            todas = defaultdict(set)
+            for tid, d in self.db.execute(select(AgendaTurma.turma_id, AgendaTurma.data).where(
+                    AgendaTurma.tipo == "aula_extra", AgendaTurma.status != "cancelada")):
+                todas[tid].add(d)
+            self._exc["extras_todas"] = todas
+        return self._exc["extras_todas"].get(turma_id, set())
 
     def dia_letivo(self, turma: Turma, d: date) -> tuple[bool, str | None]:
         """Retorna (é letivo, motivo quando não é). Aula extra no calendário da turma torna o dia letivo para ela;
