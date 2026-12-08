@@ -1454,3 +1454,41 @@ span.at-ent { display: inline-block; width: auto; }
 .tc-turno { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: .7rem; font-weight: 700; background: var(--info-bg); color: var(--info); }
 .tc-turno.t-N { background: #2d3561; color: #fff; } .tc-turno.t-M { background: #fff2cc; color: #7a5a00; }
 .tc-acoes { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .82rem; padding-top: 4px; }
+
+/* Gerar horários: escolha de cursos/turnos/turmas em caixas de seleção */
+.ger-sel-acoes { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; font-size: .85rem; }
+.ger-sel { display: grid; gap: 4px; max-height: 260px; overflow-y: auto; padding: 6px; border: 1px solid var(--borda); border-radius: 10px; background: var(--fundo); }
+.ger-sel-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer; background: var(--superficie); border: 1px solid transparent; font-size: .88rem; }
+.ger-sel-item:hover { border-color: var(--borda); }
+.ger-sel-item.on { border-color: var(--primaria); box-shadow: inset 3px 0 0 var(--primaria); }
+.ger-sel-item span { flex: 1; } .ger-sel-item small { white-space: nowrap; }
+.ger-previa { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: var(--info-bg); font-size: .85rem; }
+.ger-previa ul { margin: 6px 0 0; padding-left: 18px; columns: 2 240px; max-height: 220px; overflow-y: auto; }
+.ger-onde { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 8px 12px; border-radius: 10px; background: var(--fundo); font-size: .88rem; margin-bottom: 12px; }
+.ger-tipos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.ger-tipo { display: grid; justify-items: start; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--borda); background: var(--superficie);
+  color: var(--texto); font: inherit; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.ger-tipo:hover { border-color: var(--primaria); }
+.ger-tipo.on { border-color: var(--primaria); box-shadow: 0 0 0 2px var(--primaria) inset; background: var(--info-bg); }
+.ger-tipo-ic { font-size: 1.2rem; } .ger-tipo b { font-size: .92rem; } .ger-tipo small { font-size: .75rem; color: var(--mudo); }
+.ger-escolha { margin-bottom: 12px; }
+.ger-sel-acoes { flex-wrap: wrap; }
+.ger-busca { flex: 1; min-width: 160px; padding: 5px 10px; }
+.ger-sig { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .8rem; min-width: 52px; color: var(--primaria); }
+.ger-n { white-space: nowrap; font-size: .75rem; padding: 1px 8px; border-radius: 999px; background: var(--fundo); color: var(--mudo); }
+.ger-previa summary { cursor: pointer; }
+.ger-previa { margin: 0 0 12px; }
+.ger-previa-grupos { display: grid; gap: 6px; margin-top: 8px; max-height: 240px; overflow-y: auto; }
+.ger-previa-grupos > div { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.ger-turma { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .76rem; padding: 1px 7px; border-radius: 6px; background: var(--superficie); border: 1px solid var(--borda); }
+.ger-sel-turmas { max-height: 420px; gap: 8px; }
+.ger-grupo { background: var(--superficie); border: 1px solid var(--borda); border-radius: 10px; padding: 6px 8px; }
+.ger-grupo-topo { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: .9rem; font-weight: 600; padding: 2px 0 6px; }
+.ger-grupo-topo span:nth-of-type(2) { flex: 1; }
+.ger-grupo-turmas { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 8px; }
+.ger-turma-item { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: center; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--borda); cursor: pointer; }
+.ger-turma-item b { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .84rem; }
+.ger-turma-item small { grid-column: 2; font-size: .72rem; line-height: 1.25; }
+.ger-turma-item.on { border-color: var(--primaria); background: var(--info-bg); }
+.ger-layout { display: grid; gap: 16px; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; }
+@media (max-width: 1100px) { .ger-layout { grid-template-columns: 1fr; } }

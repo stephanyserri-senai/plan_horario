@@ -16,7 +16,7 @@ export function useOpcoes(ent: string | null | undefined) {
     let vivo = true;
     cache[k].then((o) => vivo && setOps(o));
     return () => { vivo = false; };
-  }, [ent]);
+  }, [ent, getUnidadeFiltro()]);  // trocar a unidade no topo recarrega a lista
   return ops;
 }
 
