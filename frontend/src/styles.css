@@ -1422,3 +1422,8 @@ span.at-ent { display: inline-block; width: auto; }
 .imp-campo input, .imp-campo select { font-size: 1em; }
 .imp-campo.destaque span { color: #b42318; font-weight: 600; }
 .imp-campo.destaque input, .imp-campo.destaque select { border-color: #e5484d; background: #fff7f7; }
+
+/* etiqueta da versão do PPC em uso (SIGLA-VERSÃO-PÚBLICO) */
+.tag-ppc { display: inline-block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; font-weight: 600; letter-spacing: .02em;
+  padding: 1px 7px; border-radius: 4px; background: var(--info-bg); color: var(--info); border: 1px solid var(--borda);
+  white-space: nowrap; vertical-align: middle; }

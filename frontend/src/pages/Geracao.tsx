@@ -128,6 +128,11 @@ function DetalheExecucao({ e, criterios }: { e: any; criterios: any[] }) {
           { chave: "alocados", rotulo: "Conseguidas", alinhar: "dir", render: (n: any) => n.alocados ?? 0 }]} linhas={nao} chave={(_n, i) => i} />
         <p className="sub">Veja abaixo o motivo de cada caso e o que pode ser feito.</p>
       </Card>}
+      {r.ritmo?.length > 0 && <Card titulo="Aulas por semana definidas nesta geração">
+        <p className="sub">Calculadas agora pela carga que falta de cada UC (no módulo) e pelas semanas letivas até o prazo dela, dentro do semestre.</p>
+        <Tabela colunas={[{ chave: "descricao", rotulo: "Turma / unidade curricular" }, { chave: "horas", rotulo: "Horas a cumprir", alinhar: "dir" },
+          { chave: "semanas_letivas", rotulo: "Semanas letivas", alinhar: "dir" }, { chave: "aulas_semana", rotulo: "Aulas por semana", alinhar: "dir" }]}
+          linhas={r.ritmo} chave={(_x, i) => i} /></Card>}
       {e.diagnosticos?.length > 0 && <Card titulo="Observações"><ul>{e.diagnosticos.map((d: string, i: number) => <li key={i}>{d}</li>)}</ul></Card>}
       {ap?.riscos_conclusao?.length > 0 && <Card titulo="Disciplinas que podem não terminar no prazo">
         <Tabela colunas={[{ chave: "atividade", rotulo: "Turma / unidade curricular" }, { chave: "faltam_h", rotulo: "Horas faltando", alinhar: "dir" },

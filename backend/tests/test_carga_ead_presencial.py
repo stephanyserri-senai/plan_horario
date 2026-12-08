@@ -209,3 +209,18 @@ def test_pular_cursos_ja_cadastrados(db, mundo):
     # sem a opção, a mesma linha seria importada (curso com outra sigla)
     imp = _importar(db, m.ctx, csv_)
     assert {i["valores"]["curso_codigo"]: i["acao"] for i in imp.previa["itens"]}["X9"] == "criar"
+
+
+def test_aulas_por_semana_saem_da_carga_e_das_semanas_letivas(db, mundo):
+    """O "dias por semana" da UC não manda: na geração, aulas/semana = carga que falta ÷ semanas letivas até o prazo."""
+    m = mundo
+    m.uc_a.encontros_semanais = 5  # valor cadastrado alto: não deve ser usado
+    db.commit()
+    entrada, meta = otimizacao.montar_entrada(db, m.cen, {"tipo": "instituicao"}, {}, 10, "parcial")
+    assert meta["ritmo"]
+    for chave, r in meta["ritmo"].items():
+        at = next(a for a in entrada.atividades if a.chave == chave)
+        assert at.encontros == r["aulas_semana"] >= 1
+        assert r["semanas_letivas"] > 0
+        # o ritmo calculado cobre a carga (sem passar de 1 aula a mais do necessário por semana)
+        assert r["aulas_semana"] < 5 or r["horas"] / r["semanas_letivas"] > 4

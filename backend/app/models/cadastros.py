@@ -205,10 +205,17 @@ class MatrizCurricular(TimestampMixin, Base):
     versao: Mapped[str] = mapped_column(String(30))
     vigencia_inicio: Mapped[date | None] = mapped_column(Date)
     situacao: Mapped[str] = mapped_column(String(20), default="rascunho")  # rascunho|vigente|encerrada
-    # público/versão do curso (ex.: PAGANTE, SEDU, SESI, EMPRESA): mesma sigla, currículos diferentes; vazio = vale para todos
+    # público/versão do curso (ex.: PAGANTE, SEDU, SESI, EMP, QGR): mesma sigla, currículos diferentes; vazio = vale para todos
     tipo_oferta: Mapped[str | None] = mapped_column(String(30))
     matriz_origem_id: Mapped[int | None] = mapped_column(ForeignKey("matrizes_curriculares.id"))
     ativo: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+def etiqueta_versao(sigla: str | None, versao: str | None, publico: str | None) -> str:
+    """Etiqueta da versão do PPC em uso, com a identidade da sigla do curso: SIGLA-VERSÃO-PÚBLICO (ex.: ELT-2026-SEDU;
+    sem público = vale para todos: ELT-2026)."""
+    partes = [(sigla or "").strip().upper(), (versao or "").strip().upper().replace(" ", ""), (publico or "").strip().upper().replace(" ", "-")]
+    return "-".join(p for p in partes if p)
 
 
 class TipoAmbiente(TimestampMixin, Base):

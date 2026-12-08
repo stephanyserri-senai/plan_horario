@@ -765,3 +765,25 @@ def test_turma_htc_usa_a_versao_do_cliente_quando_o_curso_tem_sedu_e_pagante(db,
     db.expire_all()
     t = {x.codigo: x.matriz_id for x in db.query(Turma).filter(Turma.codigo.in_(["HTC-ELTX-1", "HTC-ELTX-2"]))}
     assert t == {"HTC-ELTX-1": sedu.id, "HTC-ELTX-2": pag.id}
+
+
+def test_turma_de_balcao_fora_do_tecnico_e_qgr_e_empresa_e_emp(db, mundo):
+    """Balcão fora do técnico (HTC) = QGR (Gratuidade Regimental); "Gratuidade Regimental" e "Empresa" valem como QGR e EMP."""
+    from app.main import app
+    from app.models import Curso, MatrizCurricular, Turma
+    cur = Curso(codigo="QLX", nome="Qualificação X"); db.add(cur); db.flush()
+    qgr = MatrizCurricular(curso_id=cur.id, versao="1", tipo_oferta="QGR", situacao="vigente")
+    emp = MatrizCurricular(curso_id=cur.id, versao="1", tipo_oferta="EMP", situacao="vigente")
+    db.add_all([qgr, emp]); db.commit()
+    c = TestClient(app)
+    h = {"Authorization": "Bearer " + c.post("/api/auth/login", json={"email": "admin@teste", "senha": "senha-forte-1"}).json()["token"]}
+    csv = ("Código da turma;Nome da turma;Código do curso;Público / versão do curso;Unidade;Início;Término\n"
+           "QUA-QLX-1;Qualificação — Turma balcão;QLX;;U1;01/02/2027;07/07/2027\n"
+           "QUA-QLX-2;Qualificação;QLX;Gratuidade Regimental;U1;01/02/2027;07/07/2027\n"
+           "AIB-QLX-3;Qualificação — Vale;QLX;Empresa;U1;01/02/2027;07/07/2027\n").encode()
+    p = c.post("/api/importacao/previa", files={"arquivo": ("t.csv", csv, "text/csv")}, data={"tipo": "turmas"}, headers=h).json()
+    assert p["resumo"]["erro"] == 0, [i["erros"] for i in p["itens"]]
+    c.post(f"/api/importacao/{p['id']}/confirmar", json={"manter_erros": True}, headers=h)
+    db.expire_all()
+    t = {x.codigo: x.matriz_id for x in db.query(Turma).filter(Turma.codigo.like("%-QLX-%"))}
+    assert t == {"QUA-QLX-1": qgr.id, "QUA-QLX-2": qgr.id, "AIB-QLX-3": emp.id}

@@ -17,7 +17,7 @@ function semCampos(meta: EntMeta | undefined, fixos: string[]): EntMeta | undefi
 
 type Edicao = { ent: "cursos" | "matrizes" | "ucs"; valores: any; fixos: string[]; titulo: string; copiarDe?: number };
 
-/** Cursos, matrizes e UCs por área: área → curso → versão (por público: PAGANTE, SEDU, SESI, EMPRESA…) → UCs, com classificação e carga horária. */
+/** Cursos, matrizes e UCs por área: área → curso → versão (por público: PAGANTE, SEDU, SESI, EMP, QGR…) → UCs, com classificação e carga horária. */
 export default function EstruturaCurricular({ visao = "estrutura" }: { visao?: string }) {
   const { pode, aviso } = useApp();
   const metas = useMeta();
@@ -169,7 +169,7 @@ export default function EstruturaCurricular({ visao = "estrutura" }: { visao?: s
       </div>}
 
       {!busca && !areaAtual && !curso && arv.dados && <>
-        <p className="sub">Escolha a área para ver os cursos; no curso ficam as versões (mesma sigla, um currículo por público — ex.: PAGANTE, SEDU, SESI, EMPRESA) e as UCs.</p>
+        <p className="sub">Escolha a área para ver os cursos; no curso ficam as versões (mesma sigla, um currículo por público — ex.: PAGANTE, SEDU, SESI, EMP, QGR) e as UCs.</p>
         <div className="cur-grade">
           {areas.map((a: any) => {
             const turmas = a.cursos.reduce((t: number, c: any) => t + c.turmas_ativas.length, 0);
@@ -224,11 +224,11 @@ export default function EstruturaCurricular({ visao = "estrutura" }: { visao?: s
         {curso.turmas_ativas.length > 0 && <div className="cur-turmas"><small className="mudo">Turmas em andamento:</small>
           {curso.turmas_ativas.map((t: string) => <span key={t} className="chip-area">{t}</span>)}</div>}
 
-        <h4 className="cur-sec">Versões da matriz <small className="mudo">— mesma sigla, uma versão por público quando o currículo muda (ex.: PAGANTE, SEDU, SESI, EMPRESA)</small></h4>
+        <h4 className="cur-sec">Versões da matriz <small className="mudo">— mesma sigla, uma versão por público quando o currículo muda (ex.: PAGANTE, SEDU, SESI, EMP, QGR)</small></h4>
         <div className="versoes" role="tablist" aria-label="Versões da matriz">
           {curso.versoes.map((v: any) => (
             <button key={v.id} role="tab" aria-selected={v.id === versaoId} className={`versao ${v.id === versaoId ? "ativa" : ""}`} onClick={() => setVersaoId(v.id)}>
-              <b>{v.tipo_oferta || "Todos os públicos"}</b> <span>versão {v.versao}</span>
+              <b>{v.tipo_oferta || "Todos os públicos"}</b> <span>versão {v.versao}</span> {v.etiqueta && <span className="tag-ppc" title="Versão do PPC em uso">{v.etiqueta}</span>}
               <small><Badge tipo={SITUACAO[v.situacao] || "info"}>{v.situacao}</Badge> {v.ucs} UC(s) · {v.ch_total} h{v.ch_ead ? ` (EaD ${v.ch_ead} h · presencial ${v.ch_presencial} h)` : ""}{v.divisao_a_confirmar ? ` · ⚠ ${v.divisao_a_confirmar} a confirmar` : ""}{v.turmas ? ` · ${v.turmas} turma(s)` : ""}</small>
             </button>))}
           {editavel && <button className="versao versao-nova" onClick={() => { setErro(null); setEdicao(versao
@@ -342,6 +342,7 @@ function CartaoCurso({ c, abrir, mostrarArea, apagar }: { c: any; abrir: (versao
       {mostrarArea && <small className="mudo">{icone(c.area.nome)} {nomeArea(c.area.nome)}</small>}</span>
     <b className="cur-curso-nome">{c.nome}</b>
     {v && <span className={`cur-publico ${v.situacao === "vigente" ? "vig" : ""}`}>📚 {v.tipo_oferta || "Todos os públicos"} · versão {v.versao}</span>}
+    {v?.etiqueta && <span className="tag-ppc" title="Versão do PPC em uso">{v.etiqueta}</span>}
     <small className="mudo">{[c.tipo, c.modalidade].filter(Boolean).join(" · ")}</small></>;
   const lixeira = (v?: any) => apagar && <button type="button" className="cur-apagar"
     title={v ? `Apagar a versão ${v.tipo_oferta || "todos"} · v${v.versao} de ${c.codigo}` : `Apagar o curso ${c.codigo}`}
@@ -536,7 +537,7 @@ function ListaCursos({ areas, cursos, abrir, editarCurso, novoCurso, editavel, r
             <span className="cur-sigla">{c.codigo}</span>
             <span className="lst-id"><b>{c.nome}</b><small className="mudo">{[c.tipo, c.modalidade, c.carga_horaria_total ? `${c.carga_horaria_total} h` : null].filter(Boolean).join(" · ")}</small></span>
             <span className="chip-area">{icone(c.area.nome)} {nomeArea(c.area.nome)}</span>
-            <span className="cur-versoes">{c.versoes.length ? c.versoes.map((v: any) => <span key={v.id} className={`chip-area ${v.situacao === "vigente" ? "ca-principal" : ""}`}>{v.tipo_oferta || "todas"} · v{v.versao}</span>)
+            <span className="cur-versoes">{c.versoes.length ? c.versoes.map((v: any) => <span key={v.id} className={`chip-area ${v.situacao === "vigente" ? "ca-principal" : ""}`} title={`${v.tipo_oferta || "todos os públicos"} · versão ${v.versao}`}>{v.etiqueta || `${v.tipo_oferta || "todas"} · v${v.versao}`}</span>)
               : <span className="chip-area ca-vence">sem matriz</span>}</span>
             <span className="lst-nums"><span title="UCs na versão vigente">📘 {c.versoes.reduce((m: number, v: any) => Math.max(m, v.ucs), 0)}</span>
               <span title="Turmas em andamento">👥 {c.turmas_ativas.length}</span><span title="EPIs do curso">🦺 {c.dispensa_epi ? "—" : c.epis}</span></span>
@@ -562,7 +563,7 @@ function ListaCursos({ areas, cursos, abrir, editarCurso, novoCurso, editavel, r
   );
 }
 
-/** Versões da matriz e as UCs de cada uma: cada versão (por público: PAGANTE, SEDU, SESI, EMPRESA…) tem a sua lista de UCs; abra a versão para ver,
+/** Versões da matriz e as UCs de cada uma: cada versão (por público: PAGANTE, SEDU, SESI, EMP, QGR…) tem a sua lista de UCs; abra a versão para ver,
  * incluir, editar, retirar ou reativar as UCs dela. */
 function ListaVersoes({ areas, cursos, abrir, editarVersao, editarUC, novaUC, concluirVersao, editavel, rev, mudou, filtroCurso, areaSel, limparFiltro }: PropsLista) {
   const { aviso } = useApp();
@@ -607,7 +608,7 @@ function ListaVersoes({ areas, cursos, abrir, editarVersao, editarUC, novaUC, co
         <Chips valor={filtro} mudar={setFiltro} op={[["", "Todas"], ["vigente", "Vigentes"], ["rascunho", "Rascunho"], ["encerrada", "Encerradas"],
           ["cert", "🎓 Com UC que exige certificação"], ["fragil", `⚠ Com UC de 0 ou 1 instrutor${nFrageis ? ` (${nFrageis})` : ""}`]]} />
       </div>
-      <p className="sub">Cada curso tem uma matriz e, quando o currículo muda para um público (ex.: PAGANTE, SEDU, SESI, EMPRESA), uma versão própria com a mesma sigla — cada versão tem a sua
+      <p className="sub">Cada curso tem uma matriz e, quando o currículo muda para um público (ex.: PAGANTE, SEDU, SESI, EMP, QGR), uma versão própria com a mesma sigla — cada versão tem a sua
         lista de UCs. Clique na versão para ver as UCs dela. Para criar uma versão, abra o curso e use “+ Nova versão” (copia as UCs).</p>
       <ul className="lst">
         {versoes.map((v: any) => {
@@ -619,7 +620,7 @@ function ListaVersoes({ areas, cursos, abrir, editarVersao, editarUC, novaUC, co
             <li key={v.id} className={`lst-versao ${ab ? "aberta" : ""}`}>
               <div className="lst-linha" onClick={() => alternar(v.id)} role="button" aria-expanded={ab}>
                 <span className="cur-sigla">{v.curso.codigo}</span>
-                <span className="lst-id"><b><span className="lst-seta" aria-hidden="true">{ab ? "▾" : "▸"}</span> {v.tipo_oferta ? `Versão ${v.tipo_oferta}` : "Todos os públicos"} · {v.versao}</b>
+                <span className="lst-id"><b><span className="lst-seta" aria-hidden="true">{ab ? "▾" : "▸"}</span> {v.tipo_oferta ? `Versão ${v.tipo_oferta}` : "Todos os públicos"} · {v.versao}</b> {v.etiqueta && <span className="tag-ppc">{v.etiqueta}</span>}
                   <small className="mudo">{v.curso.nome}</small></span>
                 <span><Badge tipo={SITUACAO[v.situacao] || "info"}>{v.situacao}</Badge>{v.situacao !== "rascunho" && <span title="Versão cadastrada: lista de UCs fixa"> 🔒</span>}</span>
                 <span className="mudo lst-peq">{v.vigencia_inicio ? `desde ${dataBR(v.vigencia_inicio)}` : "sem data de vigência"}</span>
@@ -671,5 +672,5 @@ function ListaVersoes({ areas, cursos, abrir, editarVersao, editarUC, novaUC, co
 }
 
 function rotVersao(v: any) {
-  return v ? `versão ${v.versao}${v.tipo_oferta ? ` (${v.tipo_oferta})` : ""}` : "";
+  return v ? `versão ${v.versao}${v.tipo_oferta ? ` (${v.tipo_oferta})` : ""}${v.etiqueta ? ` — ${v.etiqueta}` : ""}` : "";
 }

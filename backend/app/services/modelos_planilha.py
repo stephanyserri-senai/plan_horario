@@ -42,7 +42,7 @@ MODELOS: dict[str, dict] = {
             ("Tipo do curso", False, "Ex.: técnico, qualificação, aperfeiçoamento, aprendizagem.", "tipos_curso", 18, "técnico", "técnico"),
             ("Carga horária do curso (h)", False, "Carga horária total do curso.", None, 14, 1200, 1280),
             ("Versão da matriz", False, "Versão do currículo (padrão: 1). Para mudar a carga de UCs já usadas por turmas, crie uma versão nova.", None, 14, "2026.1", "2026.1"),
-            ("Público / versão do curso", False, "Mesma sigla, currículos diferentes por público: PAGANTE, SEDU, SESI, EMPRESA… (vazio = vale para todos).", None, 16, "PAGANTE", "PAGANTE"),
+            ("Público / versão do curso", False, "Mesma sigla, currículos diferentes por público: PAGANTE, SEDU, SESI, EMP, QGR… (vazio = vale para todos).", None, 16, "PAGANTE", "PAGANTE"),
             ("Código da UC", True, "Código da unidade curricular (único dentro da matriz).", None, 14, "PNI", "MSI"),
             ("Nome da UC", True, "Nome da unidade curricular.", None, 34, "Prototipagem de negócios inovadores", "Manutenção de Sistemas de Instrumentação"),
             ("Carga horária da UC (h)", True, "Carga TOTAL da UC (do aluno) = EaD + presencial, em horas. Só a presencial vira aula: cada aula vale 55 min "
@@ -123,7 +123,7 @@ MODELOS: dict[str, dict] = {
             ("Nome da turma", False, "Nome exibido.", None, 26, "Eletrotécnica 2026/2 M", None),
             ("Código do curso", False, "Curso já cadastrado. Vazio = procurado pelo nome da turma (igual ao nome do curso).", None, 14, "ELT", None),
             ("Versão da matriz", False, "Versão do currículo do curso. Vazio = a versão em uso do curso para o público informado.", None, 12, "2026.1", None),
-            ("Público / versão do curso", False, "PAGANTE, SEDU, SESI, EMPRESA… quando o curso tem currículo por público (vazio = o geral).", None, 14, "SEDU", None),
+            ("Público / versão do curso", False, "PAGANTE, SEDU, SESI, EMP, QGR… quando o curso tem currículo por público (vazio = o geral).", None, 14, "SEDU", None),
             ("Unidade", True, "BEIRA-MAR ou PORTO.", "unidades", 14, "BEIRA-MAR", None),
             ("Turno", False, "M, V ou N (matutino, vespertino, noturno); sábado: S (M 09–13) ou SV (V 14–18).", "turnos", 12, "M", None),
             ("Alunos", False, "Quantidade de alunos.", None, 10, 30, None),

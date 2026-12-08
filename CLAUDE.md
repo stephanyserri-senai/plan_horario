@@ -18,7 +18,7 @@ UC transversal/técnica, substituição, solicitações, quadro 5:4...) estão e
   (UC de 20 h no matutino = 22 aulas). "hora_aula" (60 min) é só opção nas configurações.
 - Ausências do instrutor: PL (planejamento) e PJ (projeto) ficam na escola; TR (treinamento) libera das aulas
   (não é substituto possível e o gerador evita).
-- Curso com UMA sigla; versões da matriz por público (`matrizes_curriculares.tipo_oferta`, texto livre até 30: PAGANTE, SEDU, SESI, EMPRESA…;
+- Curso com UMA sigla; versões da matriz por público (`matrizes_curriculares.tipo_oferta`, texto livre até 30: PAGANTE, SEDU, SESI, EMP, QGR…;
   única por curso + versão + público); a turma escolhe a versão (`matriz_id` no formulário, filtrado pelo curso; vazio = `_matriz_padrao`);
   planilha de estrutura/turmas com a coluna "Público / versão do curso" (`oferta`). Sem pré-requisitos.
 - EPIs: cadastrados no curso (`epis_curso`); cada turma recebe o controle (`epis_turma`: quantidade, prazo, comprado/separado,
@@ -39,10 +39,10 @@ UC transversal/técnica, substituição, solicitações, quadro 5:4...) estão e
   é gerado por `scripts/gerar_semestre_demo_sql.py`.
 - Nunca expor chaves `service_role`, senhas ou segredos no frontend ou no repositório.
 - Toda alocação passa pela validação central (`backend/app/services/validacao.py`).
-- Público ≠ modalidade: público = cliente da turma (PAGANTE = balcão, SEDU, SESI, EMPRESA; `registro.PUBLICOS_VERSAO`); HTC/AIT/AIB/NEM… = modalidade
+- Público ≠ modalidade: público = cliente da turma (PAGANTE = balcão do HTC, QGR = Gratuidade Regimental (balcão fora do HTC), SEDU, SESI, EMP = empresa; `registro.PUBLICOS_VERSAO`); HTC/AIT/AIB/NEM… = modalidade
   (tipo de oferta, prefixo do código; `registro.TIPOS_OFERTA`). Importação de turma: modalidade na coluna do público é ignorada e, sem público,
-  vale o cliente no nome da turma, senão PAGANTE (`importacao._versao_pelo_cliente`).
-- Turma: o público (SEDU, PAGANTE, SESI, empresa…) é obrigatório quando o curso tem versões para mais de um (regra TURMA_PUBLICO;
+  vale o cliente no nome da turma, senão o balcão (`importacao._versao_pelo_cliente`/`_balcao`).
+- Turma: o público (SEDU, PAGANTE, SESI, EMP, QGR…) é obrigatório quando o curso tem versões para mais de um (regra TURMA_PUBLICO;
   `cadastros._publicos_do_curso`; tela `VersaoDoCurso`: escolhe o público e depois a versão). Sábado do instrutor independe da
   jornada da semana: `disp_sabado` (M, V, MV ou vazio; `cadastros._gravar_sabado`; coluna "Sábado (M, V ou MV)" na planilha).
 - Turmas modulares: `turmas.modulos` (vazio = não modular) e `modulo_atual`; código `TIPO-SIGLA-MÓDULO-NÚMERO` (HTC-AIT-2-34).
@@ -118,6 +118,10 @@ UC transversal/técnica, substituição, solicitações, quadro 5:4...) estão e
 - Gerador: UC de maior carga presencial primeiro (critério `maior_carga`, `AtividadeS.carga_rel`); hora-relógio por curso
   (`cursos.contagem_aula`, `regras_aula.regras_da_turma`/`regras_do_curso`); teórica × prática (`ch_teorica`/`ch_pratica`,
   `carga_uc.partes_presenciais`, `alocacoes.parte`, prática no laboratório da UC e teórica em sala comum; tipo de oferta NEM = SESI).
+- Aulas por semana (regra AULAS_POR_SEMANA): calculadas NA GERAÇÃO (`otimizacao.montar_entrada`): carga que falta da UC ÷ semanas letivas até o
+  prazo dela (`_semanas_letivas`, calendário da turma); `uc.encontros_semanais` não manda mais no gerador; resultado em `resultado.ritmo` (tela Gerar horários).
+- Etiqueta da versão do PPC (regra VERSAO_PPC_ETIQUETA): `models.cadastros.etiqueta_versao` = SIGLA-VERSÃO-PÚBLICO (ELT-2026-EMP); `etiqueta` na árvore de
+  cursos, `_etiqueta` em matrizes, `_versao_ppc` em turmas; classe `.tag-ppc`.
 - Menu do frontend agrupado por tarefa e página inicial por perfil (`INICIO_POR_PERFIL` no App); guia em docs/GUIA_POR_PERFIL.md.
 - Importação com erros: `confirmar` com `manter_erros` grava as linhas certas e devolve `pendente` (nova prévia só das linhas com erro,
   `opcoes.somente_linhas`); o pop-up `CorrigirErros` (Importacao.tsx) edita os campos (`brutos` + `sugestoes`), revalida via `remapear` com

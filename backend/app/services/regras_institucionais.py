@@ -129,11 +129,21 @@ def catalogo() -> list[dict]:
           "A turma SEGUE A ESCOLA (calendário da unidade no turno dela) ou tem calendário PRÓPRIO (planilha importada só para ela).",
           ["importação do calendário", "calendário da turma", "gerador", "validação"])
     regra("TURMA_PUBLICO", "Turmas e dias", "obrigatoria", "Público da turma (desenho curricular)",
-          "O público é o cliente da turma — PAGANTE (balcão), SEDU, SESI, EMPRESA… — e cada um pode ter o seu desenho curricular, mesmo no "
+          "O público é o cliente da turma — PAGANTE (balcão do técnico/HTC), QGR (Gratuidade Regimental: balcão fora do técnico), SEDU, SESI, EMP "
+          "(empresa) — e cada um pode ter o seu desenho curricular, mesmo no "
           "mesmo curso (mesma sigla). HTC, AIT, AIB, NEM… não são público: são a modalidade (tipo de oferta, prefixo do código da turma). Ao "
           "cadastrar uma turma de curso com versões para mais de um público (e sem versão para todos), é obrigatório escolher o público; na "
-          "importação sem público, vale o cliente citado no nome da turma e, sem ele, PAGANTE (cliente balcão). A turma recebe as UCs da versão "
+          "importação sem público, vale o cliente citado no nome da turma e, sem ele, o balcão (PAGANTE no HTC, QGR fora dele). A turma recebe as UCs da versão "
           "daquele público.", ["cadastro de turmas", "importação"])
+    regra("AULAS_POR_SEMANA", "Aulas e turnos", "obrigatoria", "Aulas por semana definidas na geração do horário",
+          "A quantidade de aulas por semana de cada UC não é fixada no cadastro: é calculada na hora de gerar o horário, pela carga que "
+          "falta da UC (carga do módulo) dividida pelas semanas letivas até o prazo dela — fim do módulo/UC ou o que a turma tem no semestre "
+          "vigente, descontados feriados e dias sem aula do calendário. Quando não cabe nos dias da turma, a geração avisa.",
+          ["gerador"])
+    regra("VERSAO_PPC_ETIQUETA", "Matriz curricular", "obrigatoria", "Etiqueta da versão do PPC em uso",
+          "Cada versão do PPC tem uma etiqueta com a identidade da sigla do curso: SIGLA-VERSÃO-PÚBLICO (ex.: ELT-2026-EMP, PJD-1-SESI; "
+          "sem público = vale para todos, ex.: ELM-1). Ela aparece nos cursos, na escolha da versão da turma e na importação.",
+          ["cadastro de cursos", "cadastro de turmas", "importação"])
     regra("TURMA_FLEXIVEL", "Turmas e dias", "obrigatoria", "Exceção: aperfeiçoamento e empresas",
           "Só atendimentos específicos de aperfeiçoamento e turmas para empresas podem ter menos dias por semana (o treinamento costuma ser curto).",
           ["cadastro de turmas", "importação"], {"tipos_de_oferta": sorted(OFERTAS_FLEXIVEIS)})

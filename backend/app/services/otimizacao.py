@@ -62,6 +62,18 @@ from app.solver.contrato import (
 from app.solver.criterios import normalizar_pesos
 
 
+def _semanas_letivas(cal: Calendarios, turma, di: date, df: date, dias_aula: list[int], semanas_corridas: float) -> float:
+    """Semanas letivas da janela: dias letivos da turma (calendário escolar, nos dias de aula dela) ÷ dias de aula por semana."""
+    if not dias_aula or df < di:
+        return max(semanas_corridas, 1 / 7)
+    letivos, d = 0, di
+    while d <= df:
+        if d.weekday() in dias_aula and cal.dia_letivo(turma, d)[0]:
+            letivos += 1
+        d += timedelta(days=1)
+    return max(letivos / len(dias_aula), 1 / 7)
+
+
 def resolver(entrada):
     """Importação tardia do CP-SAT: o OR-Tools só é necessário no processo que
     executa o solver (worker/servidor local). A API serverless não o carrega."""
@@ -252,7 +264,8 @@ def montar_entrada(db: Session, cenario: CenarioPlanejamento, escopo: dict, peso
     b = BaseDados(db, cenario.id).precarregar()
     regras = regras_aula(db)
     atividades: list[AtividadeS] = []
-    meta = {"atividades": {}, "substituir": sorted(ids_subst), "publicado_id": publicado.id if publicado else None, "ajustes": []}
+    meta = {"atividades": {}, "substituir": sorted(ids_subst), "publicado_id": publicado.id if publicado else None, "ajustes": [], "ritmo": {}}
+    cal_ritmo = Calendarios(db)
     instr_ids, amb_ids, unidades = set(), set(), set()
     for tuc in tucs:
         turma = turmas.setdefault(tuc.turma_id, db.get(Turma, tuc.turma_id))
@@ -278,6 +291,8 @@ def montar_entrada(db: Session, cenario: CenarioPlanejamento, escopo: dict, peso
         num_periodos = periodos_por_encontro(db, turma, uc)
         horas_encontro = num_periodos * mpp / 60
         semanas = max(((df - di).days + 1) / 7, 1 / 7)
+        dias_aula = [d for d in (turma.dias_possiveis or []) if d not in (turma.dias_ead or [])] or list(turma.dias_possiveis or []) or [0, 1, 2, 3, 4]
+        semanas_letivas = _semanas_letivas(cal_ritmo, turma, di, df, dias_aula, semanas)
         partes = partes_presenciais(uc)
         ambs_teoria = ambientes_compativeis(db, uc, turma, dividir, so_convencionais=True) if len(partes) > 1 else []
         for g, (parte, ch_parte) in [(g, p) for g in grupos for p in partes]:
@@ -288,15 +303,17 @@ def montar_entrada(db: Session, cenario: CenarioPlanejamento, escopo: dict, peso
             restante_h = (ch_parte * 60 - realizados - programados) / 60
             if restante_h <= 0.01:
                 continue
-            enc = min(uc.encontros_semanais, math.ceil(restante_h / horas_encontro - 1e-9))
-            necessarias = restante_h / (horas_encontro * enc)
-            if necessarias > semanas + 1e-6:
-                novo = min(math.ceil(restante_h / (horas_encontro * semanas) - 1e-9), len(turma.dias_possiveis or []) * 2)
-                if novo > enc:
-                    meta["ajustes"].append(f"{turma.codigo}/{uc.codigo}{f' G{g}' if g else ''}: encontros semanais ampliados de {enc} para {novo} para cumprir o prazo de {df:%d/%m/%Y}.")
-                    enc = novo
+            # aulas por semana definidas AGORA, pela carga: o que falta da UC (no módulo) dividido pelas semanas letivas
+            # até o prazo dela (fim do módulo/UC ou da turma no semestre) — não pelo "dias por semana" cadastrado na UC
+            enc_cabe = max(1, len(dias_aula) * max(1, len(ps_unidade) // max(num_periodos, 1)) if ps_unidade else len(dias_aula) * 2)
+            enc_calc = max(1, math.ceil(restante_h / (horas_encontro * semanas_letivas) - 1e-9))
+            enc = min(enc_calc, enc_cabe, max(1, math.ceil(restante_h / horas_encontro - 1e-9)))
+            if enc_calc > enc_cabe:
+                meta["ajustes"].append(f"{turma.codigo}/{uc.codigo}{f' G{g}' if g else ''}: faltam {restante_h:.0f} h até {df:%d/%m/%Y} "
+                                       f"({semanas_letivas:.1f} semana(s) letiva(s)) — seriam {enc_calc} aula(s)/semana, mas só cabem {enc_cabe}.")
             urg = min(1.0, (restante_h / (horas_encontro * enc)) / semanas)
             chave = f"{tuc.id}-{g or 0}" + (f"-{parte[0].upper()}" if parte else "")
+            meta["ritmo"][chave] = {"aulas_semana": enc, "semanas_letivas": round(semanas_letivas, 1), "horas": round(restante_h, 1)}
             ambs_parte = ambs_teoria if parte == "teorica" else ambs
             anteriores_cen = [a for a in substituir if a.turma_uc_id == tuc.id and (g is None or a.grupo == g)]
             anteriores_pub = []
@@ -644,7 +661,9 @@ def executar(execucao_id: int, ctx=None):
         saida = resolver(entrada)
         diagnosticos = list(saida.diagnosticos) + meta["ajustes"]
         resultado = {"solver": {k: v for k, v in saida.to_dict().items() if k not in ("atribuicoes",)},
-                     "atribuicoes": len(saida.atribuicoes), "atividades": len(entrada.atividades), "ocupacoes_fixas": len(entrada.fixas)}
+                     "atribuicoes": len(saida.atribuicoes), "atividades": len(entrada.atividades), "ocupacoes_fixas": len(entrada.fixas),
+                     # aulas por semana de cada UC, definidas nesta geração pela carga e pelas semanas letivas
+                     "ritmo": [{"descricao": meta["atividades"][k]["descricao"], **v} for k, v in meta["ritmo"].items() if k in meta["atividades"]]}
         if saida.status in ("INVIAVEL",) and par["modo"] == "completo" and entrada.atividades:
             # diagnóstico: busca parcial curta para identificar o que não cabe
             entrada.modo = "parcial"

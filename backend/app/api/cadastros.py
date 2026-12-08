@@ -14,6 +14,7 @@ from app.api.registro import ENTIDADES, SOMENTE_LEITURA, campos
 from app.core.db import get_db
 from app.core.deps import Contexto, get_contexto
 from app.core.errors import ConflitoConcorrencia, ConflitoValidacao, EntradaInvalida, NaoEncontrado
+from app.models.cadastros import etiqueta_versao
 from app.models import (
     Curso, HistoricoAuditoria, MatrizCurricular, Turma, TurmaUC, UCPrerequisito, UCRecurso, UCTipoAmbiente, Unidade, UnidadeCurricular,
     CompetenciaInstrutor,
@@ -58,11 +59,18 @@ def serializar(obj, ent: str, ctx: Contexto | None = None) -> dict:
         sess = object_session(obj)
         un = sess.get(Unidade, obj.unidade_id) if sess else None
         d["_unidade"] = un.nome.removeprefix("Unidade ") if un else ""
+    if ent == "matrizes" and getattr(obj, "curso_id", None):
+        from sqlalchemy.orm import object_session
+        sess = object_session(obj)
+        curso = sess.get(Curso, obj.curso_id) if sess else None
+        d["_etiqueta"] = etiqueta_versao(curso.codigo if curso else "", obj.versao, obj.tipo_oferta)
     if ent == "turmas" and getattr(obj, "curso_id", None):
         from sqlalchemy.orm import object_session
         sess = object_session(obj)
         curso = sess.get(Curso, obj.curso_id) if sess else None
         d["_numero"], d["_tipo_oferta"] = _partes_codigo(curso.codigo if curso else "", obj.codigo or "")
+        mat = sess.get(MatrizCurricular, obj.matriz_id) if sess and getattr(obj, "matriz_id", None) else None
+        d["_versao_ppc"] = etiqueta_versao(curso.codigo if curso else "", mat.versao, mat.tipo_oferta) if mat else None
         if getattr(obj, "modulos", None):
             from app.services.modulos import previsao, separar_modulo
             _m, d["_numero"] = separar_modulo(d["_numero"])
@@ -376,7 +384,7 @@ def _derivar(db: Session, ent: str, dados: dict, obj=None) -> dict:
         if curso:
             trocou_curso = obj is None or ("curso_id" in d and int(d["curso_id"]) != obj.curso_id)
             if vazio("matriz_id") and trocou_curso:
-                # cada público (SEDU, PAGANTE, SESI, empresa...) tem o seu desenho curricular: com mais de um, a turma escolhe
+                # cada público (SEDU, PAGANTE, SESI, EMP, QGR...) tem o seu desenho curricular: com mais de um, a turma escolhe
                 publicos = _publicos_do_curso(db, curso.id)
                 tipo_t = (d.get("_tipo_oferta") or "").strip().upper()
                 if len(publicos) > 1 and tipo_t not in publicos and "" not in publicos:
@@ -1025,6 +1033,7 @@ def estrutura_curricular(area_id: int | None = None, db: Session = Depends(get_d
         cs = []
         for c in [c for c in cursos if c.area_id == a.id]:
             vs = [{"id": m.id, "versao": m.versao, "tipo_oferta": m.tipo_oferta, "situacao": m.situacao,
+                   "etiqueta": etiqueta_versao(c.codigo, m.versao, m.tipo_oferta),
                    "vigencia_inicio": m.vigencia_inicio.isoformat() if m.vigencia_inicio else None,
                    "ucs": por_matriz.get(m.id, (0,) * 5)[0], "ch_total": por_matriz.get(m.id, (0,) * 5)[1],
                    "ch_ead": por_matriz.get(m.id, (0,) * 5)[2], "ch_presencial": por_matriz.get(m.id, (0,) * 5)[3],
@@ -1105,7 +1114,7 @@ def nova_versao_matriz(id_: int, dados: dict = Body(...), db: Session = Depends(
     m = db.get(MatrizCurricular, id_)
     if m is None:
         raise NaoEncontrado("Matriz não encontrada.")
-    tipo = (dados.get("tipo_oferta", m.tipo_oferta) or "").strip().upper()[:30] or None  # público/versão (PAGANTE, SEDU, SESI, EMPRESA...)
+    tipo = (dados.get("tipo_oferta", m.tipo_oferta) or "").strip().upper()[:30] or None  # público/versão (PAGANTE, SEDU, SESI, EMP, QGR...)
     if not str(dados.get("versao") or "").strip():
         raise EntradaInvalida("Informe o nome da nova versão (ex.: 2027 ou 2027-AIT).")
     nova = MatrizCurricular(curso_id=m.curso_id, versao=str(dados["versao"]).strip(), vigencia_inicio=dados.get("vigencia_inicio") or None, situacao="rascunho",
