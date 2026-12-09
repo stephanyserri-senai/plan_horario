@@ -455,6 +455,31 @@ def exportar_indicadores(tipo: str, cenario_id: int, formato: str = "xlsx", inic
     return _arquivo(linhas, formato, nomes[tipo], TITULOS_INDICADORES[tipo], abas, meta=_meta(db, ctx, cenario_id, d0, d1))
 
 
+# ============================================================================ relatório executivo (PCP do semestre)
+@router.get("/relatorios/executivo")
+def relatorio_executivo(cenario_id: int, inicio: date | None = None, fim: date | None = None, unidade_id: int | None = None,
+                        ctx: Contexto = Depends(get_contexto), db: Session = Depends(get_db)):
+    """Planejamento e Controle da Produção do semestre: entradas × saídas de turmas, funil do workflow, horas programadas,
+    executadas e canceladas, o que não foi feito e por quê, controle da operação, capacidade e quadro por curso."""
+    from app.services import relatorio_pcp
+    ctx.exigir_algum("indicadores.ler", "exportacao.executar")
+    return relatorio_pcp.executivo(db, cenario_id, ctx.unidades, unidade_id or ctx.extra.get("filtro_unidade"), inicio=inicio, fim=fim)
+
+
+@router.get("/exportar/executivo")
+def exportar_executivo(cenario_id: int, formato: str = "xlsx", inicio: date | None = None, fim: date | None = None,
+                       ctx: Contexto = Depends(requer("exportacao.executar")), db: Session = Depends(get_db)):
+    from app.services import relatorio_pcp
+    r = relatorio_pcp.executivo(db, cenario_id, ctx.unidades, ctx.extra.get("filtro_unidade"), inicio=inicio, fim=fim)
+    abas = relatorio_pcp.abas_planilha(r)
+    d0, d1 = date.fromisoformat(r["periodo"]["inicio"]), date.fromisoformat(r["periodo"]["fim"])
+    meta = _meta(db, ctx, cenario_id, d0, d1)
+    titulo = "Relatório executivo do semestre — Planejamento e Controle da Produção"
+    auditoria.registrar(db, ctx, "exportacao.executivo", "cenarios_planejamento", cenario_id, depois={"formato": formato})
+    db.commit()
+    return _rico(exportacao.para_xlsx(abas, titulo, meta), formato, "relatorio_executivo_semestre", titulo, meta)
+
+
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 

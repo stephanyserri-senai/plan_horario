@@ -1,6 +1,9 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { baixar, qs } from "../api";
 import { Pagina } from "../components/ui";
+import RelatorioExecutivo from "../components/RelatorioExecutivo";
+const Workflow = lazy(() => import("./EntradaTurmas"));
 import { useApp } from "../contexto";
 import { useOpcoes } from "../hooks";
 
@@ -116,22 +119,38 @@ function CartaoGrade({ base, semanaInicial }: { base: Record<string, any>; seman
   );
 }
 
+const ABAS = [{ id: "executivo", rotulo: "📊 Relatório executivo (PCP)", acao: "indicadores.ler|exportacao.executar" },
+  { id: "workflow", rotulo: "🔀 Workflow de entradas", acao: "entradas.gerenciar|cadastros.ler" },
+  { id: "arquivos", rotulo: "⬇ Arquivos (Excel e PDF)", acao: "exportacao.executar" }];
+
+/** Relatórios: o executivo do semestre (Planejamento e Controle da Produção), o workflow de entradas de turmas e os arquivos prontos. */
 export default function Relatorios() {
-  const { cenario, cenarios } = useApp();
+  const { cenario, cenarios, pode } = useApp();
+  const [sp, setSp] = useSearchParams();
+  const abas = ABAS.filter((a) => a.acao.split("|").some((x) => pode(x)));
+  const aba = abas.find((a) => a.id === sp.get("aba"))?.id || abas[0]?.id || "arquivos";
   const [inicio, setInicio] = useState("");
   const [fim, setFim] = useState("");
   const [pacote, setPacote] = useState("xlsx");
   const [gerandoPacote, setGerandoPacote] = useState(false);
   const [sel, setSel] = useState<number[]>([]);
-  if (!cenario) return <Pagina titulo="Relatórios"><p>Selecione ou crie um semestre no topo da tela.</p></Pagina>;
+  const seletor = <div className="rx-abas" role="tablist">{abas.map((a) => <button key={a.id} role="tab" aria-selected={aba === a.id}
+    className={`rx-aba ${aba === a.id ? "ativa" : ""}`} onClick={() => setSp({ aba: a.id }, { replace: true })}>{a.rotulo}</button>)}</div>;
+  if (aba === "workflow") return (
+    <Pagina titulo="Relatórios" descricao="Workflow das entradas de turmas: demandas e previsões, da solicitação à confirmação, com simulação.">
+      {seletor}<Suspense fallback={<p role="status">Carregando…</p>}><Workflow embutido /></Suspense></Pagina>);
+  if (!cenario) return <Pagina titulo="Relatórios">{seletor}<p>Selecione ou crie um semestre no topo da tela.</p></Pagina>;
   const base: Record<string, any> = { cenario_id: cenario.id, inicio: inicio || undefined, fim: fim || undefined };
   const hoje = new Date();
   const seg = new Date(hoje); seg.setDate(hoje.getDate() - ((hoje.getDay() + 6) % 7));
   const semanaInicial = seg.toISOString().slice(0, 10);
   const doSemestre = cenarios.filter((c) => c.tipo !== "simulacao");
   return (
-    <Pagina titulo="Relatórios" descricao="Relatórios prontos do semestre e da versão selecionados no topo, em Excel ou PDF. Respeitam o seu perfil e escopo de unidades e ficam registrados na auditoria.">
-      <section className="card rel-topo">
+    <Pagina titulo="Relatórios" descricao={aba === "executivo"
+      ? "Planejamento e Controle da Produção do semestre selecionado no topo: o que entrou e saiu, o que foi programado e executado, o que não foi feito e por quê."
+      : "Relatórios prontos do semestre e da versão selecionados no topo, em Excel ou PDF. Respeitam o seu perfil e escopo de unidades e ficam registrados na auditoria."}>
+      {seletor}
+      {aba !== "executivo" && <section className="card rel-topo">
         <div>
           <h2>{cenario.nome}</h2>
           <p className="sub">Período (opcional): sem datas, vale o semestre inteiro.</p>
@@ -153,7 +172,13 @@ export default function Relatorios() {
             }}>{gerandoPacote ? "Gerando… (até 30 s)" : "⬇ Baixar todos"}</button>
           </div>
         </div>
-      </section>
+      </section>}
+      {aba === "executivo" ? <RelatorioExecutivo cenarioId={cenario.id} inicio={inicio || undefined} fim={fim || undefined} filtros={
+        <div className="filtros">
+          <label>De <input type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} /></label>
+          <label>Até <input type="date" value={fim} min={inicio || undefined} onChange={(e) => setFim(e.target.value)} /></label>
+          {(inicio || fim) ? <button className="btn-link" onClick={() => { setInicio(""); setFim(""); }}>semestre inteiro</button> : <small className="mudo">sem datas = semestre inteiro</small>}
+        </div>} /> : <>
       <section className="card">
         <h2>Horários</h2>
         <div className="exp-grid">
@@ -183,6 +208,7 @@ export default function Relatorios() {
           </div>
         </div>
       </section>
+      </>}
     </Pagina>
   );
 }

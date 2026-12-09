@@ -22,7 +22,7 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 /** Workflow de turmas: a demanda é acompanhada até ter curso, datas, turno… e só ao CONFIRMAR vira turma e entra no ciclo
  *  de programação. Linha do tempo mostra entradas e previsões; qualquer entrada ainda não alinhada (ou um rascunho) pode
  *  ser SIMULADA contra a capacidade do semestre sem gravar nada. Analista administrativo conduz; supervisão também pode. */
-export default function EntradaTurmas() {
+export default function EntradaTurmas({ embutido = false }: { embutido?: boolean }) {
   const { pode, aviso } = useApp();
   const editavel = pode("entradas.gerenciar");
   const r = useCarregar<any>(() => api.get("/api/entradas-turma"), []);
@@ -45,11 +45,10 @@ export default function EntradaTurmas() {
       r.recarregar(); if (aberta?.id === e.id) setAberta(x);
     } catch (er: any) { aviso(er.message, "erro"); }
   };
-  return (
-    <Pagina titulo="Workflow de turmas" descricao="Entradas e previsões de turmas, da demanda até a confirmação. Clique numa entrada para ver, alinhar ou simular se ela cabe no semestre. Só a turma CONFIRMADA vira turma e entra no gerador de horários."
-      acoes={<span className="acoes-linha">
+  const acoes = <span className="acoes-linha">
         <button className="btn" onClick={() => setAberta({ ...VAZIO, __nova: true, __simular: true })}>🔮 Simular possível entrada</button>
-        {editavel && <button className="btn btn-primario" onClick={() => setAberta({ ...VAZIO, __nova: true })}>+ Nova demanda</button>}</span>}>
+        {editavel && <button className="btn btn-primario" onClick={() => setAberta({ ...VAZIO, __nova: true })}>+ Nova demanda</button>}</span>;
+  const corpo = (<>
       {r.carregando && !d && <p role="status">Carregando…</p>}
       {r.erro && <div className="erro-box">{r.erro}</div>}
       {d && <>
@@ -93,7 +92,11 @@ export default function EntradaTurmas() {
       </>}
       {aberta && <FichaEntrada key={aberta.id || "nova"} e={aberta} editavel={editavel && !["confirmada"].includes(aberta.status)} origens={d?.origens || []}
         fechar={() => setAberta(null)} salvo={(x) => { r.recarregar(); setAberta(x); }} mover={mover} />}
-    </Pagina>
+  </>);
+  if (embutido) return <div className="wf-embutido"><div className="wf-embutido-acoes">{acoes}</div>{corpo}</div>;
+  return (
+    <Pagina titulo="Workflow de turmas" descricao="Entradas e previsões de turmas, da demanda até a confirmação. Clique numa entrada para ver, alinhar ou simular se ela cabe no semestre. Só a turma CONFIRMADA vira turma e entra no gerador de horários."
+      acoes={acoes}>{corpo}</Pagina>
   );
 }
 

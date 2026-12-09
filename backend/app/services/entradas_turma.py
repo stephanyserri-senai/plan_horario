@@ -1,4 +1,4 @@
-"""Workflow de entrada de turmas (página "Workflow de turmas").
+"""Workflow de entrada de turmas (aba "Workflow de entradas" de Relatórios).
 
 Uma demanda de turma (empresa, SEDU, edital, comercial…) é registrada e acompanhada pelo analista administrativo:
 solicitada → em análise → aguardando confirmação → CONFIRMADA (vira turma e entra no ciclo de programação) — ou
