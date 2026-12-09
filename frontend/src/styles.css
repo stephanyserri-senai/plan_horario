@@ -1691,3 +1691,32 @@ span.at-ent { display: inline-block; width: auto; }
 .cobranca-uc { font-weight: 600; flex: 1 1 220px; }
 .atencao-etiqueta.et-erro { background: var(--erro-bg); color: var(--erro); font-weight: 600; }
 .atencao-etiqueta.et-alerta { background: var(--alerta-bg); color: var(--alerta); font-weight: 600; }
+
+/* Aba Ofertas (turma × UC) */
+.filtros-ofertas { display: grid; grid-template-columns: minmax(180px, 1fr) auto minmax(220px, 1.6fr) minmax(200px, 1.4fr) auto auto; align-items: center; }
+.filtros-ofertas select, .filtros-ofertas input { min-width: 0; width: 100%; }
+.ofertas-grupos { display: grid; gap: 16px; margin: 10px 0; }
+.ofertas-turma-cab { display: flex; align-items: baseline; gap: 10px; font-size: .95rem; margin: 0 0 6px; }
+.ofertas-turma-cab small { color: var(--mudo); font-weight: 400; font-size: .78rem; }
+.ofertas { list-style: none; padding: 0; margin: 0; border: 1px solid var(--borda); border-radius: 10px; overflow: hidden; background: var(--superficie); }
+.oferta { display: grid; grid-template-columns: minmax(220px, 2.4fr) 112px minmax(170px, 1.3fr) 80px minmax(130px, 1fr) auto; align-items: center; gap: 14px;
+  padding: 9px 14px; border-left: 4px solid transparent; }
+.oferta + .oferta { border-top: 1px solid var(--borda); }
+.oferta:hover { background: var(--fundo); }
+.oferta.cobrada { border-left-color: var(--erro); background: var(--erro-bg); }
+.oferta.inativa { opacity: .55; }
+.oferta-uc { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; font-weight: 600; font-size: .9rem; }
+.oferta-cobrada { font-size: .68rem; font-weight: 600; color: var(--erro); border: 1px solid currentColor; border-radius: 999px; padding: 0 7px; }
+.oferta-sit { font-size: .74rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; white-space: nowrap; justify-self: start; }
+.sit-neutro { background: var(--fundo); color: var(--mudo); border: 1px solid var(--borda); }
+.sit-info { background: var(--info-bg); color: var(--info); } .sit-ok { background: var(--ok-bg); color: var(--ok); }
+.sit-alerta { background: var(--alerta-bg); color: var(--alerta); } .sit-erro { background: var(--erro-bg); color: var(--erro); }
+.oferta-dado { display: grid; gap: 1px; font-size: .84rem; min-width: 0; white-space: nowrap; }
+.oferta-dado small { color: var(--mudo); font-size: .66rem; text-transform: uppercase; letter-spacing: .05em; }
+.oferta-instrutor { overflow: hidden; text-overflow: ellipsis; }
+.oferta-acoes { display: flex; align-items: center; gap: 4px; justify-self: end; }
+.oferta-btn { height: 30px; min-width: 30px; padding: 0 9px; border: 1px solid var(--borda); border-radius: 8px; background: var(--superficie); color: var(--mudo);
+  cursor: pointer; font-size: .85rem; display: inline-grid; place-items: center; }
+.oferta-btn:hover { border-color: var(--primaria); color: var(--primaria); }
+.oferta-btn.principal { color: var(--primaria); font-weight: 600; }
+@media (max-width: 1100px) { .filtros-ofertas { grid-template-columns: 1fr 1fr; } .oferta { grid-template-columns: 1fr auto; } .oferta-acoes { grid-column: 1 / -1; justify-self: start; } }

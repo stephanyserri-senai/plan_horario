@@ -64,6 +64,55 @@ function idDe(meta: EntMeta, l: any) {
   return meta.pk.map((k) => l[k]).join(":");
 }
 
+const SITUACAO_OFERTA: Record<string, [string, string]> = {
+  prevista: ["Prevista", "neutro"], ofertada: ["Ofertada", "info"], em_execucao: ["Em execução", "ok"], concluida: ["Concluída", "ok"],
+  pendente: ["Pendente", "alerta"], cancelada: ["Cancelada", "erro"],
+};
+
+/** Aba Ofertas (turma × UC): agrupadas por turma, uma linha compacta por UC (situação, prazo, CH, instrutor) e ações à direita;
+ * as UCs cobradas no Início ficam destacadas. */
+function OfertasLista({ itens, umaTurma, cobradas, editar, inativar, historico }: { itens: any[]; umaTurma: boolean; cobradas: Set<string>;
+  editar?: (l: any) => void; inativar?: (l: any) => void; historico: (l: any) => void }) {
+  if (!itens.length) return <div className="ci-vazio">Nenhuma oferta encontrada com estes filtros.</div>;
+  const grupos: [number, any[]][] = [];
+  for (const l of itens) {
+    const g = grupos.find(([t]) => t === l.turma_id);
+    if (g) g[1].push(l); else grupos.push([l.turma_id, [l]]);
+  }
+  const curta = (d: string) => dataBR(d).slice(0, 5);
+  return (
+    <div className="ofertas-grupos">
+      {grupos.map(([turma, ls]) => (
+        <section key={turma} className="ofertas-turma">
+          {!umaTurma && <h3 className="ofertas-turma-cab"><CelulaRef ent="turmas" id={turma} /><small>{ls.length} UC(s)</small></h3>}
+          <ul className="ofertas">
+            {ls.map((l) => {
+              const [rot, tom] = SITUACAO_OFERTA[l.situacao] || [l.situacao, "neutro"];
+              const cobrada = cobradas.has(String(l.id));
+              return (
+                <li key={l.id} className={`oferta ${cobrada ? "cobrada" : ""} ${l.ativo === false ? "inativa" : ""}`}>
+                  <div className="oferta-uc"><CelulaRef ent="ucs" id={l.uc_id} />{cobrada && <span className="oferta-cobrada">cobrada no Início</span>}</div>
+                  <span className={`oferta-sit sit-${tom}`}>{rot}</span>
+                  <div className="oferta-dado" title="Período da UC na turma (vazio = o semestre)"><small>Prazo</small>
+                    <span>{!l.data_inicio && !l.data_limite ? <span className="mudo">semestre inteiro</span>
+                      : <>{l.data_inicio ? curta(l.data_inicio) : "início"} → <b>{l.data_limite ? dataBR(l.data_limite) : "fim do semestre"}</b></>}</span></div>
+                  <div className="oferta-dado"><small>CH feita</small><span className={Number(l.ch_realizada) ? "" : "mudo"}>{Number(l.ch_realizada || 0).toLocaleString("pt-BR")} h</span></div>
+                  <div className="oferta-dado"><small>Instrutor</small><span className="oferta-instrutor">{l.instrutor_preferido_id ? <CelulaRef ent="instrutores" id={l.instrutor_preferido_id} /> : <span className="mudo">sem preferência</span>}</span></div>
+                  <div className="oferta-acoes">
+                    {editar && <button className="oferta-btn principal" onClick={() => editar(l)} title="Editar prazo, situação e instrutor">✎ Editar</button>}
+                    <button className="oferta-btn" onClick={() => historico(l)} title="Histórico de alterações" aria-label="Histórico">↺</button>
+                    {inativar && <button className="oferta-btn" onClick={() => inativar(l)} title={l.ativo ? "Inativar esta oferta" : "Reativar"} aria-label={l.ativo ? "Inativar" : "Reativar"}>{l.ativo ? "⊘" : "↩"}</button>}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 /** Vindo do Início ("Precisa de atenção"): as UCs cobradas da turma, o que está errado em cada uma e o botão para ajustar ali mesmo. */
 function CobrancaTurma({ cobrar, turmaId, versao, ajustar, podeEditar }: { cobrar: string; turmaId: string | null; versao: any; ajustar: (l: any) => void; podeEditar: boolean }) {
   const casos = cobrar.split(",").map((x) => { const m = x.match(/^(\d+)([af])(s?)$/); return m ? { id: m[1], atrasado: m[2] === "a", sem_horario: !!m[3] } : null; })
@@ -398,7 +447,7 @@ export function ListaEntidade({ ent }: { ent: string }) {
     <div>
       {ent === "turma_ucs" && sp.get("cobrar") && <CobrancaTurma cobrar={sp.get("cobrar")!} turmaId={sp.get("turma_id")} versao={lista.dados}
         ajustar={(l) => setEdicao({ ...l })} podeEditar={pode("cadastros.editar")} />}
-      <div className="filtros">
+      <div className={`filtros ${ent === "turma_ucs" ? "filtros-ofertas" : ""}`}>
         <input type="search" placeholder={`Pesquisar ${meta.busca.join(", ") || ""}`} aria-label="Pesquisar" value={q} onChange={(e) => { setQ(e.target.value); setPagina(1); }} />
         {meta.inativavel && (
           <select aria-label="Situação" value={ativo} onChange={(e) => setAtivo(e.target.value)}>
@@ -442,7 +491,11 @@ export function ListaEntidade({ ent }: { ent: string }) {
         {lista.dados && !lista.dados.itens.filter((l: any) => { const r = resumo.dados?.[l.id];
           return !rapido || (rapido === "alertas" ? r?.alertas?.length : rapido === "pdi" ? r?.pdi?.abertos : l.modalidade === rapido); }).length &&
           <div className="ci-vazio">{rapido === "alertas" ? "✔ Nenhum instrutor com alerta: disponibilidade, certificações, termos e PDI em dia." : "Nenhum instrutor neste filtro."}</div>}
-      </div> : <Tabela colunas={[...(ent === "instrutores" ? [{
+      </div> : ent === "turma_ucs" ? <OfertasLista itens={lista.dados?.itens || []} umaTurma={!!filtros.turma_id}
+        cobradas={new Set((sp.get("cobrar") || "").split(",").map((x) => x.replace(/\D/g, "")).filter(Boolean))}
+        editar={editavel ? (l) => { setErro(null); setEdicao({ ...l }); } : undefined}
+        inativar={editavel ? alternarAtivo : undefined} historico={verHistorico} />
+      : <Tabela colunas={[...(ent === "instrutores" ? [{
         chave: "_ader", rotulo: "Aderência", render: (l: any) => adPor[l.id] ? <button className="btn-link sem-sublinhado" onClick={(e) => { e.stopPropagation(); setPerfil(l.id); }}>
           <Anel valor={adPor[l.id].geral} tamanho={40} /></button> : "—",
       }] : []), ...colunas, {
