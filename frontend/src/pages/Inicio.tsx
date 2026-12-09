@@ -11,24 +11,31 @@ const ICONE: Record<string, string> = { ok: "✔", atencao: "!", andamento: "…
 const TIPO_ATENCAO: Record<string, { icone: string; rotulo: string }> = {
   bloqueio: { icone: "!", rotulo: "urgente(s)" }, alerta: { icone: "⚠", rotulo: "aviso(s)" }, info: { icone: "i", rotulo: "informativo(s)" },
 };
-/** Um aviso do Início: ícone pelo tipo, título, motivo em destaque e as turmas (até 4 + "+N"). */
+/** Um aviso do Início: ícone pelo tipo, título (a turma, nos prazos), resumo em destaque e as UCs da turma em etiquetas. */
 function ItemAtencao({ a }: { a: any }) {
   const tipo = a.tipo in TIPO_ATENCAO ? a.tipo : "info";
   const t = TIPO_ATENCAO[tipo];
-  const turmas: string[] = a.turmas || [];
+  const ucs: any[] = a.ucs || [];
+  const todasSem = ucs.length > 0 && ucs.every((u) => u.sem_horario);
   const [motivo, ...outras]: string[] = a.etiquetas || [];
   return (
     <li>
-      <Link to={a.link} className={`atencao-item at-${tipo}`} title={turmas.length > 4 ? turmas.join(", ") : undefined}>
+      <Link to={a.link} className={`atencao-item at-${tipo}`}>
         <span className="atencao-ico" aria-hidden="true">{a.categoria === "uc" ? "⏱" : t.icone}</span>
         <span className="atencao-corpo">
-          <span className="atencao-titulo">{a.titulo || a.texto}</span>
-          {(motivo || turmas.length) ? <span className="atencao-tags">
+          <span className="atencao-titulo">{a.titulo || a.texto}
             {motivo && <span className="atencao-etiqueta forte">{motivo}</span>}
             {outras.map((e) => <span key={e} className="atencao-etiqueta">{e}</span>)}
-            {turmas.slice(0, 4).map((tm) => <span key={tm} className="atencao-turma">{tm}</span>)}
-            {turmas.length > 4 && <span className="atencao-turma">+{turmas.length - 4}</span>}
-          </span> : null}
+          </span>
+          {ucs.length > 0 && <span className="atencao-ucs">
+            {ucs.slice(0, 4).map((u) => (
+              <span key={u.codigo} className={`atencao-uc ${u.atrasado ? "uc-atrasada" : "uc-curta"}`}
+                title={`${u.codigo} ${u.nome}: ${u.atrasado ? "termina depois do prazo" : `folga de ${u.folga_dias} dia(s)`}${u.sem_horario ? " · sem horário" : ""}`}>
+                <b>{u.codigo}</b> {u.nome}{u.sem_horario && !todasSem && <em> · sem horário</em>}
+              </span>
+            ))}
+            {ucs.length > 4 && <span className="atencao-uc mais">+ {ucs.length - 4} UC(s)</span>}
+          </span>}
         </span>
         <span className="sr">({t.rotulo})</span>
         <span className="atencao-seta" aria-hidden="true">›</span>
@@ -107,7 +114,7 @@ export default function Inicio() {
               </div>}
             </div>
             {d.atencao.length === 0 ? <p className="atencao-vazio">✔ Nada precisa de atenção agora.</p> :
-              [["Prazos das UCs", d.atencao.filter((a: any) => a.categoria === "uc")], ["Operação", d.atencao.filter((a: any) => a.categoria !== "uc").sort((x: any, y: any) => ORDEM_TIPO.indexOf(x.tipo) - ORDEM_TIPO.indexOf(y.tipo))]]
+              [["Prazos das UCs por turma", d.atencao.filter((a: any) => a.categoria === "uc")], ["Operação", d.atencao.filter((a: any) => a.categoria !== "uc").sort((x: any, y: any) => ORDEM_TIPO.indexOf(x.tipo) - ORDEM_TIPO.indexOf(y.tipo))]]
                 .filter(([, itens]: any) => itens.length).map(([nome, itens]: any) => (
                 <div key={nome} className="atencao-grupo">
                   <h3>{nome}</h3>

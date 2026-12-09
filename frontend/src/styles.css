@@ -323,9 +323,15 @@ details.avancado summary { cursor: pointer; color: var(--primaria); }
 .at-alerta .atencao-ico { background: var(--alerta-bg); color: var(--alerta); }
 .at-info .atencao-ico { background: var(--info-bg); color: var(--info); }
 .atencao-corpo { flex: 1; min-width: 0; display: grid; gap: 5px; }
-.atencao-titulo { font-weight: 600; font-size: .9rem; line-height: 1.3; }
+.atencao-titulo { font-weight: 600; font-size: .9rem; line-height: 1.3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.atencao-ucs { display: grid; gap: 3px; }
+.atencao-uc { font-size: .8rem; color: var(--texto); padding-left: 10px; border-left: 3px solid var(--borda); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.atencao-uc b { font-family: ui-monospace, monospace; font-size: .75rem; color: var(--mudo); }
+.atencao-uc em { color: var(--mudo); font-style: normal; }
+.atencao-uc.uc-atrasada { border-left-color: var(--erro); }
+.atencao-uc.uc-curta { border-left-color: var(--alerta); }
+.atencao-uc.mais { color: var(--mudo); }
 .atencao-tags { display: flex; flex-wrap: wrap; gap: 4px; }
-.atencao-turma { font-size: .72rem; font-family: ui-monospace, monospace; padding: 1px 6px; border-radius: 5px; background: var(--fundo); border: 1px solid var(--borda); color: var(--mudo); }
 .atencao-etiqueta { font-size: .72rem; padding: 1px 7px; border-radius: 999px; background: var(--fundo); color: var(--mudo); }
 .at-bloqueio .atencao-etiqueta.forte { background: var(--erro-bg); color: var(--erro); font-weight: 600; }
 .at-alerta .atencao-etiqueta.forte { background: var(--alerta-bg); color: var(--alerta); font-weight: 600; }
