@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, dataBR } from "../api";
 import { Badge, Campo, Modal, Pagina, useCarregar } from "../components/ui";
@@ -8,7 +8,6 @@ import { useOpcoes } from "../hooks";
 const TOM: Record<string, string> = { solicitada: "neutro", em_analise: "info", aguardando_confirmacao: "alerta", confirmada: "ok", cancelada: "erro" };
 const ACAO: Record<string, string> = { em_analise: "Iniciar análise", aguardando_confirmacao: "Pronta para confirmar", confirmada: "✔ Confirmar turma",
   cancelada: "Cancelar", solicitada: "Voltar para solicitada" };
-const OFERTAS = ["HTC", "AIT", "AIB", "QUA", "EMP", "APE", "PFP", "NEM", "ESP"];
 const DIAS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const VAZIO = { titulo: "", origem: "", cliente: "", curso_id: "", matriz_id: "", tipo_oferta: "", numero_turma: "", unidade_id: "", turno_id: "",
   qtd_alunos: "", data_inicio: "", data_fim: "", dias_possiveis: [0, 1, 2, 3, 4], prioridade: 3, observacoes: "" };
@@ -90,7 +89,7 @@ export default function EntradaTurmas({ embutido = false }: { embutido?: boolean
             </section>))}
         </div>)}
       </>}
-      {aberta && <FichaEntrada key={aberta.id || "nova"} e={aberta} editavel={editavel && !["confirmada"].includes(aberta.status)} origens={d?.origens || []}
+      {aberta && <FichaEntrada key={aberta.id || "nova"} e={aberta} editavel={editavel && !["confirmada"].includes(aberta.status)} origens={d?.origens || []} tiposOferta={d?.tipos_oferta || []}
         fechar={() => setAberta(null)} salvo={(x) => { r.recarregar(); setAberta(x); }} mover={mover} />}
   </>);
   if (embutido) return <div className="wf-embutido"><div className="wf-embutido-acoes">{acoes}</div>{corpo}</div>;
@@ -168,9 +167,12 @@ function ResultadoSimulacao({ s }: { s: any }) {
   );
 }
 
-function FichaEntrada({ e, editavel, origens, fechar, salvo, mover }: { e: any; editavel: boolean; origens: string[]; fechar: () => void;
-  salvo: (x: any) => void; mover: (e: any, p: string) => void }) {
-  const { aviso, cenario } = useApp();
+/** Público da versão que já diz a modalidade (versão "AIT" → oferta AIT) ou o cliente (SESI → HTI, Novo Ensino Médio). */
+const OFERTA_DO_PUBLICO: Record<string, string> = { AIT: "AIT", AIB: "AIB", QGR: "QGR", EMP: "EMP", SESI: "HTI", NEM: "HTI", HTI: "HTI" };
+
+function FichaEntrada({ e, editavel, origens, tiposOferta, fechar, salvo, mover }: { e: any; editavel: boolean; origens: string[];
+  tiposOferta: { valor: string; rotulo: string }[]; fechar: () => void; salvo: (x: any) => void; mover: (e: any, p: string) => void }) {
+  const { aviso, cenario, unidade: unidadeTopo } = useApp();
   const [sim, setSim] = useState<any>(null);
   const [simulando, setSimulando] = useState(false);
   const simular = async () => {
@@ -178,14 +180,40 @@ function FichaEntrada({ e, editavel, origens, fechar, salvo, mover }: { e: any; 
     try { const corpo: any = { cenario_id: cenario?.id }; Object.keys(VAZIO).forEach((k) => { corpo[k] = v[k]; }); setSim(await api.post("/api/entradas-turma/simular", corpo)); }
     catch (er: any) { aviso(er.message, "erro"); } finally { setSimulando(false); }
   };
-  const [v, setV] = useState<any>({ ...VAZIO, ...e, dias_possiveis: e.dias_possiveis || [0, 1, 2, 3, 4] });
-  const cursos = useOpcoes("cursos");
+  const [v, setV] = useState<any>({ ...VAZIO, ...e, dias_possiveis: e.dias_possiveis || [0, 1, 2, 3, 4],
+    unidade_id: e.unidade_id || (e.__nova && unidadeTopo) || "" });
+  const cursos = useOpcoes("cursos") as any[];
   const unidades = useOpcoes("unidades");
   const turnos = useOpcoes("turnos");
   const versoes = useCarregar<any>(() => (v.curso_id ? api.get(`/api/cadastros/matrizes?curso_id=${v.curso_id}&por_pagina=100&ativo=true`) : Promise.resolve(null)), [v.curso_id]);
-  const set = (k: string, x: any) => setV((a: any) => ({ ...a, [k]: x, ...(k === "curso_id" ? { matriz_id: "" } : {}) }));
+  const set = (k: string, x: any) => setV((a: any) => ({ ...a, [k]: x, ...(k === "curso_id" ? { matriz_id: "", tipo_oferta: "" } : {}), ...(k === "matriz_id" ? { tipo_oferta: "" } : {}),
+    // origem SEDU/SESI já é o cliente
+    ...(k === "origem" && ["SEDU", "SESI"].includes(x) && !a.cliente ? { cliente: x } : {}) }));
+  // o que acontece sozinho: tipos de oferta do tipo de curso, versão única ou do cliente, oferta pela versão, título
+  const curso = cursos.find((c) => String(c.id) === String(v.curso_id));
+  const permitidas: string[] | null = curso?.ofertas || null;
+  const ofertas = tiposOferta.filter((t) => !permitidas || permitidas.includes(t.valor) || t.valor === v.tipo_oferta);
+  const versoesUso = (versoes.dados?.itens || []).filter((m: any) => m.situacao !== "encerrada");
+  const versaoSel = versoesUso.find((m: any) => String(m.id) === String(v.matriz_id));
+  // a VERSÃO é escolha de quem cadastra (depende do público: SEDU, PAGANTE, EMP…); o tipo de oferta vem depois, limitado pelo
+  // tipo de curso. Só se preenche sozinho quando não há dúvida: uma opção só, ou a versão já diz a modalidade (AIT → AIT, SESI → HTI).
+  const precisaVersao = versoesUso.length > 0 && !v.matriz_id;
+  useEffect(() => {
+    if (!editavel && !e.__simular) return;
+    setV((a: any) => {
+      if (permitidas && a.tipo_oferta && !permitidas.includes(a.tipo_oferta)) return { ...a, tipo_oferta: "" };
+      if (a.tipo_oferta || !a.matriz_id) return a;
+      const pub = String(versoesUso.find((x: any) => String(x.id) === String(a.matriz_id))?.tipo_oferta || "").toUpperCase();
+      const pelo = OFERTA_DO_PUBLICO[pub];
+      if (pelo && (!permitidas || permitidas.includes(pelo))) return { ...a, tipo_oferta: pelo };
+      if (permitidas?.length === 1) return { ...a, tipo_oferta: permitidas[0] };
+      return a;
+    });
+  }, [v.curso_id, v.matriz_id, versoes.dados, curso?.ofertas?.join(",")]);
+  const tituloSugerido = curso ? [curso.rotulo.split(" – ")[0], v.cliente || versaoSel?.tipo_oferta || v.tipo_oferta].filter(Boolean).join(" — ") : "";
   const salvar = async () => {
     const corpo: any = {}; Object.keys(VAZIO).forEach((k) => { corpo[k] = v[k]; });
+    if (!String(corpo.titulo || "").trim() && tituloSugerido) corpo.titulo = tituloSugerido;
     try { const x = v.__nova ? await api.post("/api/entradas-turma", corpo) : await api.put(`/api/entradas-turma/${e.id}`, corpo); aviso("Demanda salva."); salvo(x); }
     catch (er: any) { aviso(er.message, "erro"); }
   };
@@ -198,14 +226,17 @@ function FichaEntrada({ e, editavel, origens, fechar, salvo, mover }: { e: any; 
         {e.pendencias?.length > 0 && e.status !== "confirmada" && <span className="alerta-txt"> · falta: {e.pendencias.join(", ")}</span>}</p>}
       {soSimular && <p className="sub">Preencha o que já se sabe (curso e unidade bastam) e clique em <b>Simular</b>: o sistema soma a turma à capacidade do semestre e diz se cabe. Nada é gravado{editavel ? " — se gostar, salve como demanda" : ""}.</p>}
       <div className="form-grid">
-        <Campo rotulo="Título da demanda" obrigatorio><input disabled={dis} value={v.titulo} onChange={(x) => set("titulo", x.target.value)} placeholder="ex.: Eletricista — Empresa X" /></Campo>
+        <Campo rotulo="Título da demanda" obrigatorio={!tituloSugerido} ajuda={tituloSugerido && !v.titulo ? "Vazio = o sugerido" : undefined}><input disabled={dis} value={v.titulo} onChange={(x) => set("titulo", x.target.value)} placeholder={tituloSugerido || "ex.: Eletricista — Empresa X"} /></Campo>
         <Campo rotulo="Origem"><select disabled={dis} value={v.origem || ""} onChange={(x) => set("origem", x.target.value)}><option value="">—</option>{origens.map((o) => <option key={o}>{o}</option>)}</select></Campo>
         <Campo rotulo="Cliente / parceiro"><input disabled={dis} value={v.cliente || ""} onChange={(x) => set("cliente", x.target.value)} /></Campo>
         <Campo rotulo="Curso"><select disabled={dis} value={v.curso_id || ""} onChange={(x) => set("curso_id", x.target.value)}><option value="">—</option>{cursos.map((c) => <option key={c.id} value={c.id}>{c.rotulo}</option>)}</select></Campo>
         <Campo rotulo="Versão / público"><select disabled={dis || !v.curso_id} value={v.matriz_id || ""} onChange={(x) => set("matriz_id", x.target.value)}>
-          <option value="">{v.curso_id ? "Automática (a vigente)" : "Escolha o curso"}</option>
+          <option value="">{v.curso_id ? "— escolha a versão / público —" : "Escolha o curso"}</option>
           {(versoes.dados?.itens || []).filter((m: any) => m.situacao !== "encerrada").map((m: any) => <option key={m.id} value={m.id}>{m.tipo_oferta || "Todos os públicos"} · v{m.versao}</option>)}</select></Campo>
-        <Campo rotulo="Tipo de oferta"><select disabled={dis} value={v.tipo_oferta || ""} onChange={(x) => set("tipo_oferta", x.target.value)}><option value="">—</option>{OFERTAS.map((o) => <option key={o}>{o}</option>)}</select></Campo>
+        <Campo rotulo="Tipo de oferta" ajuda={permitidas ? `Curso ${curso?.tipo || ""}: ${permitidas.join(", ")}` : undefined}>
+          <select disabled={dis || precisaVersao} value={v.tipo_oferta || ""} onChange={(x) => set("tipo_oferta", x.target.value)}>
+            <option value="">{precisaVersao ? "Escolha a versão primeiro" : "—"}</option>
+            {ofertas.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}</select></Campo>
         <Campo rotulo="Número da turma" ajuda="Entra no código: TIPO-SIGLA-NÚMERO"><input disabled={dis} value={v.numero_turma || ""} onChange={(x) => set("numero_turma", x.target.value)} /></Campo>
         <Campo rotulo="Unidade"><select disabled={dis} value={v.unidade_id || ""} onChange={(x) => set("unidade_id", x.target.value)}><option value="">—</option>{unidades.map((u) => <option key={u.id} value={u.id}>{u.rotulo}</option>)}</select></Campo>
         <Campo rotulo="Turno"><select disabled={dis} value={v.turno_id || ""} onChange={(x) => set("turno_id", x.target.value)}><option value="">—</option>{turnos.map((t) => <option key={t.id} value={t.id}>{t.rotulo}</option>)}</select></Campo>

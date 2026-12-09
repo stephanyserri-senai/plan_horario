@@ -1,9 +1,8 @@
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { baixar, qs } from "../api";
 import { Pagina } from "../components/ui";
 import RelatorioExecutivo from "../components/RelatorioExecutivo";
-const Workflow = lazy(() => import("./EntradaTurmas"));
 import { useApp } from "../contexto";
 import { useOpcoes } from "../hooks";
 
@@ -27,6 +26,8 @@ const INDICADORES: Item[] = [
     url: "/api/exportar/indicadores/instrutores", nome: "ocupacao_instrutores", periodo: true },
   { id: "gargalos", ic: "⚠️", titulo: "Gargalos de capacidade", desc: "Onde falta sala, laboratório ou instrutor e o que fazer.",
     url: "/api/exportar/indicadores/gargalos", nome: "gargalos", periodo: true },
+  { id: "workflow", ic: "🔀", titulo: "Workflow de entradas de turmas", desc: "Todas as demandas do período: etapa, cliente, curso, datas, alunos, o que falta, turma criada e motivo dos cancelamentos.",
+    url: "/api/exportar/workflow", nome: "workflow_entradas", periodo: true },
 ];
 const TIPOS_GRADE = [["", "Todas as aulas"], ["turma", "Uma turma"], ["instrutor", "Um instrutor"], ["ambiente", "Uma sala"], ["turno", "Um turno"]];
 const ENT: Record<string, string> = { turma: "turmas", instrutor: "instrutores", ambiente: "ambientes", turno: "turnos" };
@@ -119,11 +120,11 @@ function CartaoGrade({ base, semanaInicial }: { base: Record<string, any>; seman
   );
 }
 
-const ABAS = [{ id: "executivo", rotulo: "📊 Relatório executivo (PCP)", acao: "indicadores.ler|exportacao.executar" },
-  { id: "workflow", rotulo: "🔀 Workflow de entradas", acao: "entradas.gerenciar|cadastros.ler" },
+const ABAS = [{ id: "executivo", rotulo: "📊 PCP do semestre (relatório executivo)", acao: "indicadores.ler|exportacao.executar" },
   { id: "arquivos", rotulo: "⬇ Arquivos (Excel e PDF)", acao: "exportacao.executar" }];
 
-/** Relatórios: o executivo do semestre (Planejamento e Controle da Produção), o workflow de entradas de turmas e os arquivos prontos. */
+/** Relatórios: o executivo do semestre (Planejamento e Controle da Produção, com os números do workflow de entradas) e os arquivos prontos
+ *  (inclusive o relatório do workflow). O workflow em si é a página /entradas. */
 export default function Relatorios() {
   const { cenario, cenarios, pode } = useApp();
   const [sp, setSp] = useSearchParams();
@@ -136,9 +137,6 @@ export default function Relatorios() {
   const [sel, setSel] = useState<number[]>([]);
   const seletor = <div className="rx-abas" role="tablist">{abas.map((a) => <button key={a.id} role="tab" aria-selected={aba === a.id}
     className={`rx-aba ${aba === a.id ? "ativa" : ""}`} onClick={() => setSp({ aba: a.id }, { replace: true })}>{a.rotulo}</button>)}</div>;
-  if (aba === "workflow") return (
-    <Pagina titulo="Relatórios" descricao="Workflow das entradas de turmas: demandas e previsões, da solicitação à confirmação, com simulação.">
-      {seletor}<Suspense fallback={<p role="status">Carregando…</p>}><Workflow embutido /></Suspense></Pagina>);
   if (!cenario) return <Pagina titulo="Relatórios">{seletor}<p>Selecione ou crie um semestre no topo da tela.</p></Pagina>;
   const base: Record<string, any> = { cenario_id: cenario.id, inicio: inicio || undefined, fim: fim || undefined };
   const hoje = new Date();

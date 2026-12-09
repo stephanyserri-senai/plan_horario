@@ -25,6 +25,7 @@ const Geracao = lazy(() => import("./pages/Geracao"));
 const Grade = lazy(() => import("./pages/Grade"));
 const Importacao = lazy(() => import("./pages/Importacao"));
 const Planejamento = lazy(() => import("./pages/Planejamento"));
+const EntradaTurmas = lazy(() => import("./pages/EntradaTurmas"));
 const Relatorios = lazy(() => import("./pages/Relatorios"));
 const Simulador = lazy(() => import("./pages/Simulador"));
 const Substituicoes = lazy(() => import("./pages/Substituicoes"));
@@ -43,9 +44,10 @@ const MENU: { grupo: string; itens: Item[] }[] = [
     { para: "/acompanhamento", rotulo: "Ocupação e andamento", icone: "📊", acao: "indicadores.ler" },
     { para: "/consultas", rotulo: "Consultas", icone: "🔎", acao: "alocacoes.ler" },
     { para: "/gargalos", rotulo: "Riscos e gargalos", icone: "⚠", acao: "indicadores.ler" },
-    { para: "/relatorios", rotulo: "Relatórios e PCP", icone: "⎙", acao: "exportacao.executar|indicadores.ler|entradas.gerenciar" },
+    { para: "/relatorios", rotulo: "Relatórios e PCP", icone: "⎙", acao: "exportacao.executar|indicadores.ler" },
   ] },
   { grupo: "Turmas", itens: [
+    { para: "/entradas", rotulo: "Workflow de turmas", icone: "🔀", acao: "entradas.gerenciar|cadastros.ler" },
     { para: "/cadastros/turmas", rotulo: "Turmas", icone: "👥", acao: "cadastros.ler" },
     { para: "/turmas-acompanhamento", rotulo: "Acompanhamento das turmas", icone: "📅", acao: "turmas.acompanhar|cadastros.ler" },
     { para: "/epis", rotulo: "EPIs das turmas", icone: "🦺", acao: "cadastros.ler" },
@@ -82,8 +84,8 @@ const MENU: { grupo: string; itens: Item[] }[] = [
   ] },
 ];
 
-/** Página inicial de cada perfil: analista abre o Workflow (aba de Relatórios); orientação, o Acompanhamento das turmas. */
-const INICIO_POR_PERFIL: Record<string, string> = { analista_adm: "/relatorios?aba=workflow", orientador: "/turmas-acompanhamento" };
+/** Página inicial de cada perfil: analista abre o Workflow de turmas; orientação, o Acompanhamento das turmas. */
+const INICIO_POR_PERFIL: Record<string, string> = { analista_adm: "/entradas", orientador: "/turmas-acompanhamento" };
 
 /** Trabalho por semestre: escolhe-se o semestre; a versão só aparece quando há mais de uma (ex.: publicada + proposta). */
 function SeletorSemestre() {
@@ -251,7 +253,7 @@ export default function App() {
           <Suspense fallback={<p className="mudo">Carregando…</p>}>
           <Routes>
             <Route path="/" element={INICIO_POR_PERFIL[usuario.perfil] ? <Navigate to={INICIO_POR_PERFIL[usuario.perfil]} replace /> : <Inicio />} />
-            <Route path="/entradas" element={<Navigate to="/relatorios?aba=workflow" replace />} />
+            <Route path="/entradas" element={<EntradaTurmas />} />
             <Route path="/turmas-acompanhamento" element={<AcompanhamentoTurmas />} />
             <Route path="/calendario-escolar" element={<CalendarioEscolar />} />
             <Route path="/indicadores" element={<Navigate to="/acompanhamento" replace />} />

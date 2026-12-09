@@ -36,6 +36,7 @@ def test_workflow_de_entrada_ate_confirmar(db, mundo):
     db.add(area)
     db.flush()
     m.curso.area_id = area.id
+    m.curso.tipo = "Técnico"
     db.commit()
     _usuario(db, "analista_adm", "analista@teste")
     c = _cli("analista@teste")
@@ -48,7 +49,12 @@ def test_workflow_de_entrada_ate_confirmar(db, mundo):
     e = c.put(f"/api/entradas-turma/{e['id']}", json={"curso_id": m.curso.id, "unidade_id": m.unidade.id, "turno_id": m.manha.id,
                                                       "qtd_alunos": 20, "data_inicio": "2026-08-03", "data_fim": "2026-12-18",
                                                       "numero_turma": "77", "tipo_oferta": "EMP", "dias_possiveis": [0, 1, 2, 3, 4]}).json()
+    # curso técnico só aceita HTC, AIT ou HTI
+    assert e["pendencias"] == ["tipo de oferta compatível com o curso (HTC, AIT, HTI)"]
+    e = c.put(f"/api/entradas-turma/{e['id']}", json={"tipo_oferta": "HTC"}).json()
     assert e["pendencias"] == []
+    ops = {o["id"]: o for o in c.get("/api/cadastros/cursos/opcoes").json()}
+    assert ops[m.curso.id]["ofertas"] == ["HTC", "AIT", "HTI"]
     assert c.post(f"/api/entradas-turma/{e['id']}/etapa", json={"para": "aguardando_confirmacao"}).status_code == 200
     antes = db.scalar(select(func.count()).select_from(Turma))
     r = c.post(f"/api/entradas-turma/{e['id']}/etapa", json={"para": "confirmada"})

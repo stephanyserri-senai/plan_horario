@@ -113,7 +113,9 @@ def catalogo() -> list[dict]:
     regra("ENTRADA_TURMAS", "Turmas e dias", "obrigatoria", "Entrada de turmas só com confirmação",
           "Toda nova turma nasce como uma demanda (empresa, SEDU, edital, comercial…) acompanhada pelo analista administrativo: "
           "solicitada → em análise → aguardando confirmação → confirmada, ou cancelada com motivo. Só passa a aguardar "
-          "confirmação com curso (e versão, se houver mais de um público), unidade, turno, alunos, início, término e número da "
+          "confirmação com curso (e versão, se houver mais de um público), tipo de oferta compatível com o tipo de curso "
+          "(técnico: HTC, AIT ou HTI; aprendizagem: AIB ou AIT; qualificação: QUA, QGR, EMP ou PFP; aperfeiçoamento: APE ou EMP; "
+          "especialização: ESP), unidade, turno, alunos, início, término e número da "
           "turma; ao CONFIRMAR a turma é criada com as UCs da versão e só então entra no ciclo de programação (gerador).",
           ["entrada de turmas", "cadastro de turmas", "gerador"])
     regra("CALENDARIO_TURMA", "Turmas e dias", "obrigatoria", "Calendário da turma",

@@ -38,3 +38,5 @@ def test_relatorio_executivo_do_semestre(db, mundo):
     assert c.get(f"/api/relatorios/executivo?cenario_id={m.cen.id}").status_code == 200
     x = c.get(f"/api/exportar/executivo?cenario_id={m.cen.id}&formato=xlsx")
     assert x.status_code == 200 and x.content[:2] == b"PK"
+    w = c.get(f"/api/exportar/workflow?cenario_id={m.cen.id}&formato=xlsx")
+    assert w.status_code == 200 and w.content[:2] == b"PK"

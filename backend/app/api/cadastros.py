@@ -775,6 +775,10 @@ def opcoes(ent: str, q: str | None = None, limite: int = 500, db: Session = Depe
             item["unidade_id"] = s["unidade_id"]
         if "area_id" in s:
             item["area_id"] = s["area_id"]
+        if ent == "cursos":
+            from app.api.registro import ofertas_do_curso
+            item["tipo"] = s.get("tipo")
+            item["ofertas"] = ofertas_do_curso(s.get("tipo"))
         if ent == "turmas":  # a grade usa para marcar os dias EAD (turmas 80-20) no turno da turma
             item.update({"turno_id": o.turno_id, "curso_id": o.curso_id, "dias_ead": list(o.dias_ead or []), "data_inicio": o.data_inicio.isoformat(),
                          "data_fim": o.data_fim.isoformat()})

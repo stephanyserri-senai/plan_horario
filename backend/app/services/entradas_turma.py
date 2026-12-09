@@ -38,6 +38,13 @@ def pendencias(db: Session, e: EntradaTurma) -> list[str]:
             falta.append("versão da matriz do curso (o curso não tem versão em uso)")
         elif len(publicos) > 1 and "" not in publicos and not e.matriz_id:
             falta.append("versão / público do curso")
+        from app.api.registro import ofertas_do_curso
+        c = db.get(Curso, e.curso_id)
+        permitidas = ofertas_do_curso(c.tipo if c else None)
+        if not e.tipo_oferta:
+            falta.append("tipo de oferta")
+        elif permitidas and e.tipo_oferta not in permitidas:
+            falta.append(f"tipo de oferta compatível com o curso ({', '.join(permitidas)})")
     for campo, rot in (("unidade_id", "unidade"), ("turno_id", "turno"), ("qtd_alunos", "quantidade de alunos"),
                        ("data_inicio", "início"), ("data_fim", "término"), ("numero_turma", "número da turma")):
         if not getattr(e, campo):
@@ -167,7 +174,12 @@ def listar(db: Session, unidades=None) -> dict:
                                                                                  EntradaTurma.id))
              if unidades is None or e.unidade_id is None or e.unidade_id in unidades]
     return {"etapas": [{"valor": k, "rotulo": v, "total": sum(1 for i in itens if i["status"] == k)} for k, v in ETAPAS],
-            "itens": itens, "origens": ORIGENS}
+            "itens": itens, "origens": ORIGENS, "tipos_oferta": _tipos_oferta()}
+
+
+def _tipos_oferta():
+    from app.api.registro import TIPOS_OFERTA
+    return TIPOS_OFERTA
 
 
 def simular(db: Session, d: dict, cenario_id: int | None = None) -> dict:

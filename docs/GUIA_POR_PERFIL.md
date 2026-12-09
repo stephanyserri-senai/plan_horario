@@ -9,14 +9,14 @@ Cada perfil abre numa página inicial própria.
 | **Administrador** | Início (painel do semestre) | Tudo; usuários e permissões (aba “Acessos da equipe”: login de todos os instrutores e da equipe de uma vez), configurações, auditoria. |
 | **Supervisão** (`coordenador`) | Início | Planejamento completo + aprova solicitações, impressões e diárias; confirma entradas de turma; acompanha turmas. |
 | **Planejador** | Início | Cadastros, geração da grade, semestres e aprovação, simulação, importação/exportação; acompanha turmas. |
-| **Analista administrativo** (`analista_adm`) | Relatórios → Workflow de entradas | Conduz o workflow de entrada: registra a demanda, aloca curso/versão, unidade, turno, alunos e datas e confirma a turma. Só consulta o resto. |
+| **Analista administrativo** (`analista_adm`) | Workflow de turmas | Conduz o workflow de entrada: registra a demanda, aloca curso/versão, unidade, turno, alunos e datas e confirma a turma. Só consulta o resto. |
 | **Orientação** (`orientador`) | Acompanhamento das turmas | Calendário de cada turma, conselhos de classe e demais ações (com encaminhamentos), controle de EPIs das turmas. Não altera grade nem cadastros. |
 | **Observador** | Início | Só acompanha (painéis, grade, relatórios). |
 | **Instrutor** | Portal do instrutor | Os próprios dados, aulas, termo de horas, impressões, agendamento de ambientes. |
 
 ## Fluxo principal de uma turma
 
-1. **Workflow de entradas** (aba de Relatórios; analista; linha do tempo das entradas e previsões, "🔮 Simular" para ver se uma entrada ainda não alinhada cabe): a demanda nasce como *solicitada* → *em análise* → *aguardando confirmação*
+1. **Workflow de turmas** (analista; os números vão para Relatórios → PCP do semestre; linha do tempo das entradas e previsões, "🔮 Simular" para ver se uma entrada ainda não alinhada cabe): a demanda nasce como *solicitada* → *em análise* → *aguardando confirmação*
    (o cartão mostra o que falta: curso, versão/público, unidade, turno, alunos, datas, número) → **Confirmar**.
    Só a turma confirmada é criada (com as UCs da versão) e entra na programação. Cancelamento exige motivo; tudo fica no histórico.
 2. **Programação** (planejamento/supervisão): *Gerar horários* distribui primeiro as UCs de **maior carga horária**,

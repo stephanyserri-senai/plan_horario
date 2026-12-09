@@ -77,7 +77,7 @@ def area_da_turma(db: Session, turma) -> int | None:
 # o TÉCNICO, em todas as modalidades. O tipo de oferta vem do prefixo do código da turma (HTC-ELT-12);
 # sem prefixo conhecido, vale o tipo do curso.
 OFERTAS_BASICAS = {"AIB", "QUA"}
-OFERTAS_TECNICAS = {"HTC", "AIT", "ESP", "NEM"}
+OFERTAS_TECNICAS = {"HTC", "AIT", "ESP", "NEM", "HTI"}
 NIVEIS_INSTRUTOR = {"basico": "Básico (AIB e qualificações)", "tecnico": "Técnico (todas as modalidades)"}
 
 

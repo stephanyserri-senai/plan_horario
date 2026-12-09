@@ -480,6 +480,31 @@ def exportar_executivo(cenario_id: int, formato: str = "xlsx", inicio: date | No
     return _rico(exportacao.para_xlsx(abas, titulo, meta), formato, "relatorio_executivo_semestre", titulo, meta)
 
 
+@router.get("/exportar/workflow")
+def exportar_workflow(cenario_id: int, formato: str = "xlsx", inicio: date | None = None, fim: date | None = None,
+                      ctx: Contexto = Depends(requer("exportacao.executar")), db: Session = Depends(get_db)):
+    """Relatório do workflow de entradas de turmas: demandas do período (início previsto ou registro), com etapa e motivo."""
+    from app.services import entradas_turma
+    d0, d1 = _periodo(db, cenario_id, inicio, fim)
+    linhas = []
+    for e in entradas_turma.listar(db, ctx.unidades)["itens"]:
+        ref = e["data_inicio"] or (e["criado_em"] or "")[:10]
+        if ref and not (d0.isoformat() <= ref <= d1.isoformat()):
+            continue
+        linhas.append({"Demanda": e["titulo"], "Etapa": e["status_rotulo"], "Origem": e["origem"] or "", "Cliente": e["cliente"] or "",
+                       "Curso": e["curso"] or "", "Versão": e["versao"] or "", "Tipo de oferta": e["tipo_oferta"] or "", "Unidade": e["unidade"] or "",
+                       "Turno": e["turno"] or "", "Alunos": e["qtd_alunos"] or 0, "Início": e["data_inicio"] or "", "Término": e["data_fim"] or "",
+                       "Prioridade": e["prioridade"], "Falta definir": ", ".join(e["pendencias"]) if e["status"] not in ("confirmada", "cancelada") else "",
+                       "Turma criada": e["turma"] or "", "Motivo do cancelamento": e["motivo_cancelamento"] or "",
+                       "Registrada em": (e["criado_em"] or "")[:10]})
+    etapas = [{"Etapa": r, "Demandas": sum(1 for l in linhas if l["Etapa"] == r),
+               "Alunos": sum(int(l["Alunos"] or 0) for l in linhas if l["Etapa"] == r)} for _, r in entradas_turma.ETAPAS]
+    auditoria.registrar(db, ctx, "exportacao.workflow", "cenarios_planejamento", cenario_id, depois={"formato": formato})
+    db.commit()
+    return _arquivo(linhas, formato, "workflow_entradas", "Workflow de entradas de turmas", {"Por etapa": etapas, "Demandas": linhas},
+                    meta=_meta(db, ctx, cenario_id, d0, d1))
+
+
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 

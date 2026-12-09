@@ -82,10 +82,28 @@ TIPOS_OFERTA = [
     {"valor": "EMP", "rotulo": "EMP – Qualificação/aperfeiçoamento para empresa"},
     {"valor": "QUA", "rotulo": "QUA – Qualificação profissional"},
     {"valor": "PFP", "rotulo": "PFP – Manhã e tarde (08–12 e 13–17)"},
+    {"valor": "HTI", "rotulo": "HTI – Habilitação técnica integrada ao Novo Ensino Médio"},
     {"valor": "NEM", "rotulo": "NEM – SESI Novo Ensino Médio (itinerário V: formação técnica e profissional)"},
     {"valor": "APE", "rotulo": "APE – Aperfeiçoamento"},
     {"valor": "ESP", "rotulo": "ESP – Especialização técnica"},
 ]
+
+# Tipos de oferta que cabem em cada tipo de curso (cursos.tipo, texto livre: casado por palavra-chave, sem acento).
+# Curso técnico → HTC, AIT ou HTI; aprendizagem → AIB ou AIT; qualificação → QUA, QGR, EMP, PFP; aperfeiçoamento → APE, EMP;
+# especialização → ESP. Tipo de curso desconhecido → todos.
+OFERTAS_POR_TIPO_CURSO = [("especializa", ["ESP"]), ("tecnic", ["HTC", "AIT", "HTI"]), ("aprendiz", ["AIB", "AIT"]),
+                          ("aperfei", ["APE", "EMP"]), ("qualifica", ["QUA", "QGR", "EMP", "PFP"]), ("basic", ["QUA", "QGR", "EMP", "PFP"])]
+
+
+def ofertas_do_curso(tipo_curso: str | None) -> list[str] | None:
+    """Tipos de oferta permitidos para o tipo de curso; None = sem restrição (tipo vazio ou desconhecido)."""
+    import unicodedata
+    t = "".join(c for c in unicodedata.normalize("NFD", (tipo_curso or "").lower()) if unicodedata.category(c) != "Mn")
+    for chave, ofertas in OFERTAS_POR_TIPO_CURSO:
+        if chave in t:
+            return ofertas
+    return None
+
 
 # Nome da versão do curso (mesma sigla, currículos diferentes): pode ser o CLIENTE (SEDU, PAGANTE = balcão pagante, SESI…)
 # ou a MODALIDADE (QGR, AIB, AIT, EMP… — prefixo do código da turma, TIPOS_OFERTA). Sugestões; vale qualquer outro nome.

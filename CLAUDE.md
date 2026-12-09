@@ -101,9 +101,10 @@ UC transversal/técnica, substituição, solicitações, quadro 5:4...) estão e
   (`/api/diarias`, situação em `POST /api/diarias/{id}/situacao`: solicitada → aprovada → paga, ou recusada/cancelada com motivo); aviso no portal.
 - Instrutor: `gestor_imediato` e uniforme (`jaleco_np`, `jaleco_pmg`, `jaleco_num` (qualquer número), `tamanho_blusa`, `numero_botina`) no cadastro, no
   portal (tamanhos editáveis pelo instrutor), na planilha de levantamento (modelo, importação `CAMPOS_UNIFORME` e exportação).
-- Entrada de turmas (regra ENTRADA_TURMAS): `services/entradas_turma.py`, tabela `entradas_turma`, aba "Workflow de entradas" de Relatórios (`/relatorios?aba=workflow`; `/entradas` redireciona) (linha do tempo das entradas/previsões e quadro por etapa;
+- Entrada de turmas (regra ENTRADA_TURMAS): `services/entradas_turma.py`, tabela `entradas_turma`, página `/entradas` "Workflow de turmas" (menu Turmas; linha do tempo das entradas/previsões e quadro por etapa; os números vão para o PCP em Relatórios e o arquivo em `GET /api/exportar/workflow`;
   `POST /api/entradas-turma/simular` simula entrada salva ou rascunho na capacidade do semestre sem gravar — `entradas_turma.simular`;
-  solicitada → em_analise → aguardando_confirmacao → confirmada | cancelada com motivo; `pendencias` = checklist). Confirmar cria a turma
+  solicitada → em_analise → aguardando_confirmacao → confirmada | cancelada com motivo; `pendencias` = checklist, inclui tipo de oferta compatível com o tipo de curso —
+  `registro.ofertas_do_curso` (técnico: HTC/AIT/HTI; aprendizagem: AIB/AIT…), também em `opcoes` de cursos (`ofertas`); a VERSÃO é escolhida por quem cadastra e libera o tipo de oferta, que só se preenche sozinho sem dúvida — versão AIT → AIT, SESI → HTI; unidade e título sugeridos). Confirmar cria a turma
   via `cadastros.criar` (só a confirmada entra no gerador). Perfil `analista_adm` (permissão `entradas.gerenciar`; supervisão também).
 - Calendário/ações da turma (regra CALENDARIO_TURMA): `services/agenda_turma.py`, tabela `agenda_turma`, página `/turmas-acompanhamento`;
   `suspende_aula` vira Bloqueio da turma (motivo "[agenda da turma #id]"); `aula_extra` torna o dia letivo (`Calendarios.aulas_extras`).
@@ -125,7 +126,7 @@ UC transversal/técnica, substituição, solicitações, quadro 5:4...) estão e
 - Etiqueta da versão do PPC (regra VERSAO_PPC_ETIQUETA): `models.cadastros.etiqueta_versao` = SIGLA-VERSÃO-PÚBLICO (ELT-2026-EMP); `etiqueta` na árvore de
   cursos, `_etiqueta` em matrizes, `_versao_ppc` em turmas; classe `.tag-ppc`.
 - Relatório executivo do semestre (PCP): `services/relatorio_pcp.py` (`executivo` + `abas_planilha`), `GET /api/relatorios/executivo`,
-  `GET /api/exportar/executivo` (xlsx/pdf); aba padrão de Relatórios (`components/RelatorioExecutivo.tsx`): entradas × saídas de turmas por mês,
+  `GET /api/exportar/executivo` (xlsx/pdf); aba padrão de Relatórios "PCP do semestre" (`components/RelatorioExecutivo.tsx`; a outra aba é Arquivos): entradas × saídas de turmas por mês,
   horas programadas/executadas (realizada ou data passada)/canceladas com motivo (`alocacoes.observacao`), UCs com prazo no semestre que ficaram
   pendentes e a causa (`CAUSAS`), funil do workflow, controle da operação, capacidade e quadro por curso. Só leitura, consultas em lote.
 - Menu do frontend agrupado por tarefa e página inicial por perfil (`INICIO_POR_PERFIL` no App); guia em docs/GUIA_POR_PERFIL.md.
