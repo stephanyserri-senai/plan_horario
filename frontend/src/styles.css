@@ -1524,3 +1524,38 @@ span.at-ent { display: inline-block; width: auto; }
 .ac-acoes { display: flex; gap: 6px; }
 .ac-ok { border-color: var(--ok, #2e7d32); color: var(--ok, #2e7d32); }
 @media (max-width: 720px) { .ac-item { grid-template-columns: 1fr; } .ac-dia { grid-template-columns: 52px 1fr; } }
+
+/* Acompanhamento das turmas → Calendário da turma */
+.at-cal { grid-template-columns: minmax(220px, 280px) 1fr; }
+.at-turmas { gap: 8px; max-height: 80vh; position: sticky; top: 12px; }
+.at-so { font-size: .8rem; display: flex !important; gap: 6px; align-items: center; justify-content: flex-start; text-align: left; }
+.at-so input { width: auto !important; margin: 0; }
+.at-grupo { display: grid; gap: 2px; }
+.at-grupo-cab { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+.at-turma { display: grid; gap: 0; padding: 5px 8px; }
+.at-turma b { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .84rem; font-weight: 700; }
+.at-turma small { font-size: .72rem; color: var(--mudo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.at-turma.on { background: var(--info-bg); border-color: var(--primaria); }
+.at-vazio { display: grid; gap: 4px; place-items: center; text-align: center; padding: 48px 16px; }
+.at-id { display: grid; gap: 2px; } .at-id .tc-codigo { font-size: 1.25rem; font-weight: 700; }
+.at-barra-mes { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.at-nome-mes { min-width: 150px; text-align: center; font-size: 1.05rem; }
+.at-resumo { display: flex; flex-wrap: wrap; gap: 6px; }
+.at-resumo span { font-size: .8rem; padding: 3px 10px; border-radius: 999px; background: var(--fundo); border: 1px solid var(--borda); }
+.at-grade td { height: 96px; transition: box-shadow .12s; }
+.at-grade td.clicavel:hover { box-shadow: inset 0 0 0 2px var(--primaria); }
+.at-grade td.at-hoje { box-shadow: inset 0 0 0 2px var(--info); }
+.at-grade td.at-fora { opacity: .55; }
+.at-dia-topo { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.at-grade .at-aulas { display: inline-block; font-size: .66rem; padding: 0 5px; border-radius: 999px; background: var(--info-bg); color: var(--info); }
+.at-ead { font-size: .66rem; padding: 0 5px; border-radius: 999px; background: var(--fundo); border: 1px solid var(--borda); }
+.at-mes-lista { display: grid; gap: 4px; margin-top: 6px; } .at-mes-lista h4 { margin: 4px 0; }
+.at-mes-item { display: grid; grid-template-columns: 48px 170px 1fr auto; gap: 10px; align-items: center; text-align: left; padding: 6px 10px; border-radius: 8px;
+  border: 1px solid var(--borda); background: var(--superficie); color: var(--texto); font: inherit; cursor: pointer; }
+.at-mes-item:hover { border-color: var(--primaria); } .at-mes-item.st-cancelada { opacity: .6; }
+.at-mes-tit { font-size: .88rem; }
+@media (max-width: 720px) { .at-mes-item { grid-template-columns: 48px 1fr; } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ag-t-nao { background: #222b36; color: #8b97a6; }
+  :root:not([data-theme="light"]) .ag-t-sem, :root:not([data-theme="light"]) .ag-t-extra, :root:not([data-theme="light"]) .ag-t-conselho, :root:not([data-theme="light"]) .ag-t-acao { color: #1c2430; } }
+:root[data-theme="dark"] .ag-t-nao { background: #222b36; color: #8b97a6; }
+:root[data-theme="dark"] .ag-t-sem, :root[data-theme="dark"] .ag-t-extra, :root[data-theme="dark"] .ag-t-conselho, :root[data-theme="dark"] .ag-t-acao { color: #1c2430; }

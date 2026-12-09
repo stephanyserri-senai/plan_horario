@@ -30,15 +30,35 @@ function CalendarioTurma() {
   const { cenario, pode, aviso } = useApp();
   const editavel = pode("turmas.acompanhar") || pode("cadastros.editar");
   const [sp, setSp] = useSearchParams();
-  const turmas = useOpcoes("turmas");
+  const turmas = useOpcoes("turmas") as any[];
+  const cursos = useOpcoes("cursos") as any[];
   const turmaId = sp.get("turma") || "";
   const [mes, setMes] = useState(mesDe());
   const [busca, setBusca] = useState("");
+  const [soAtivas, setSoAtivas] = useState(true);
   const [novo, setNovo] = useState<any>(null);
   const r = useCarregar<any>(() => (turmaId ? api.get(`/api/turmas/${turmaId}/calendario?mes=${mes}${cenario ? `&cenario_id=${cenario.id}` : ""}`) : Promise.resolve(null)), [turmaId, mes, cenario?.id]);
   const d = r.dados;
-  const lista = turmas.filter((t) => !busca || t.rotulo.toLowerCase().includes(busca.toLowerCase())).slice(0, 60);
-  const escolher = (id: any) => { const n = new URLSearchParams(sp); n.set("turma", String(id)); setSp(n); };
+  const hoje = isoDe(new Date());
+  // turmas agrupadas por curso, com o código em destaque; por padrão só as que estão em andamento no semestre
+  const sigla = (id: any) => String(cursos.find((c) => String(c.id) === String(id))?.rotulo || "").split(/\s[–-]\s/)[0] || "Outros";
+  const grupos = useMemo(() => {
+    const q = busca.trim().toLowerCase(); const g = new Map<string, any[]>();
+    const ini = cenario?.periodo_inicio, fim = cenario?.periodo_fim;
+    for (const t of turmas) {
+      if (q && !`${t.rotulo} ${sigla(t.curso_id)}`.toLowerCase().includes(q)) continue;
+      if (soAtivas && !q && ini && fim && t.data_fim && t.data_inicio && (t.data_fim < ini || t.data_inicio > fim) && String(t.id) !== turmaId) continue;
+      const k = sigla(t.curso_id); if (!g.has(k)) g.set(k, []); g.get(k)!.push(t);
+    }
+    return [...g.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([k, ts]) => [k, ts.sort((a, b) => String(a.rotulo).localeCompare(String(b.rotulo), "pt-BR", { numeric: true }))] as [string, any[]]);
+  }, [turmas, cursos, busca, soAtivas, cenario?.periodo_inicio, cenario?.periodo_fim, turmaId]);
+  const escolher = (t: any) => {
+    const n = new URLSearchParams(sp); n.set("turma", String(t.id)); setSp(n);
+    // mês fora do período da turma: abre no mês de início dela
+    const m = mesDe(); const ini = t.data_inicio?.slice(0, 7), fim = t.data_fim?.slice(0, 7);
+    setMes(ini && fim && (m < ini || m > fim) ? ini : m);
+  };
   const porDia = useMemo(() => { const m: Record<string, any[]> = {}; (d?.entradas || []).forEach((e: any) => (m[e.data] ||= []).push(e)); return m; }, [d]);
   const semanas = useMemo(() => {
     if (!d) return [];
@@ -46,6 +66,12 @@ function CalendarioTurma() {
     dias.forEach((x: any) => { sem.push(x); if (sem.length === 7) { res.push(sem); sem = []; } });
     if (sem.length) res.push([...sem, ...Array(7 - sem.length).fill(null)]);
     return res;
+  }, [d]);
+  const resumo = useMemo(() => {
+    if (!d) return null;
+    const dt = (d.dias || []).filter((x: any) => x.dia_da_turma && x.data >= d.turma.data_inicio && x.data <= d.turma.data_fim);  // só dentro do período da turma
+    return { letivos: dt.filter((x: any) => x.letivo).length, semAula: dt.filter((x: any) => !x.letivo).length,
+      aulas: (d.dias || []).reduce((s: number, x: any) => s + (x.aulas || 0), 0), acoes: (d.entradas || []).filter((e: any) => e.status !== "cancelada").length };
   }, [d]);
   const salvar = async (v: any) => {
     try {
@@ -57,45 +83,68 @@ function CalendarioTurma() {
     if (!window.confirm(`Apagar “${v.titulo}” de ${dataBR(v.data)}?`)) return;
     try { await api.del(`/api/agenda-turma/${v.id}`); setNovo(null); r.recarregar(); } catch (e: any) { aviso(e.message, "erro"); }
   };
+  const nomeMes = (() => { const t = new Date(`${mes}-01T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" }); return t[0].toUpperCase() + t.slice(1); })();
   return (
     <div className="at-cal">
       <aside className="at-turmas card">
-        <input placeholder="🔎 Buscar turma" value={busca} onChange={(e) => setBusca(e.target.value)} />
-        <ul className="lista-limpa">{lista.map((t) => <li key={t.id}><button className={`at-turma ${String(t.id) === turmaId ? "on" : ""}`} onClick={() => escolher(t.id)}>{t.rotulo}</button></li>)}</ul>
+        <input type="search" placeholder="🔎 Código, curso ou nome" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar turma" />
+        <label className="at-so"><input type="checkbox" checked={soAtivas} onChange={(e) => setSoAtivas(e.target.checked)} /> Só as turmas deste semestre</label>
+        {grupos.map(([sig, ts]) => <div key={sig} className="at-grupo">
+          <div className="at-grupo-cab"><span className="tc-sigla">{sig}</span><small className="mudo">{ts.length}</small></div>
+          {ts.map((t: any) => { const [cod, ...nm] = String(t.rotulo).split(/\s[–-]\s/); return (
+            <button key={t.id} className={`at-turma ${String(t.id) === turmaId ? "on" : ""}`} onClick={() => escolher(t)} title={t.rotulo}>
+              <b>{cod}</b><small>{nm.join(" – ")}</small></button>); })}
+        </div>)}
+        {!grupos.length && <p className="mudo">Nenhuma turma{busca ? ` com “${busca}”` : ""}.</p>}
       </aside>
       <section className="card at-mes">
-        {!turmaId && <p className="mudo">Escolha uma turma à esquerda para ver o calendário dela.</p>}
+        {!turmaId && <div className="at-vazio"><b>Escolha uma turma</b><span className="mudo">Clique numa turma à esquerda para ver o mês dela: dias de aula, dias sem aula, aulas programadas e as ações da orientação.</span></div>}
         {r.erro && <div className="erro-box">{r.erro}</div>}
         {d && <>
           <div className="at-cab">
-            <div><b>{d.turma.codigo}</b> <small className="mudo">{d.turma.nome} · {dataBR(d.turma.data_inicio)} a {dataBR(d.turma.data_fim)}</small></div>
-            <div className="at-nav"><button className="btn btn-pequeno" onClick={() => setMes(somaMes(mes, -1))}>‹</button>
-              <b className="cap">{new Date(`${mes}-01T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</b>
-              <button className="btn btn-pequeno" onClick={() => setMes(somaMes(mes, 1))}>›</button></div>
-            <span className="at-acoes-cab"><Link to={`/epis?turma=${turmaId}`}>🦺 EPIs da turma</Link>
-              {editavel && <button className="btn btn-primario btn-pequeno" onClick={() => setNovo({ data: `${mes}-01`, tipo: "conselho_classe" })}>+ Entrada</button>}</span>
+            <div className="at-id"><span className="tc-codigo">{d.turma.codigo}</span>
+              <small className="mudo">{d.turma.nome} · {dataBR(d.turma.data_inicio)} a {dataBR(d.turma.data_fim)}</small></div>
+            <span className="at-acoes-cab"><Link className="btn btn-pequeno" to={`/epis?turma=${turmaId}`}>🦺 EPIs</Link>
+              {editavel && <button className="btn btn-primario btn-pequeno" onClick={() => setNovo({ data: mes === mesDe() ? hoje : `${mes}-01`, tipo: "conselho_classe" })}>+ Nova ação</button>}</span>
           </div>
-          <div className="at-legenda"><span className="ag-t-letivo">dia letivo</span><span className="ag-t-nao">sem aula</span><span className="ag-t-extra">aula extra</span>
-            <span className="ag-t-conselho">conselho de classe</span><span className="ag-t-acao">ação/evento</span></div>
+          <div className="at-barra-mes">
+            <div className="at-nav">
+              <button className="btn btn-pequeno" onClick={() => setMes(somaMes(mes, -1))} aria-label="Mês anterior">‹</button>
+              <b className="at-nome-mes">{nomeMes}</b>
+              <button className="btn btn-pequeno" onClick={() => setMes(somaMes(mes, 1))} aria-label="Próximo mês">›</button>
+              {mes !== mesDe() && <button className="btn-link" onClick={() => setMes(mesDe())}>hoje</button>}
+            </div>
+            {resumo && <div className="at-resumo">
+              <span><b>{resumo.letivos}</b> dias de aula</span><span><b>{resumo.aulas}</b> aulas programadas</span>
+              <span className={resumo.semAula ? "alerta-txt" : ""}><b>{resumo.semAula}</b> sem aula</span><span><b>{resumo.acoes}</b> ações</span></div>}
+          </div>
           <CalendarioDaTurma info={d.calendario} turmaId={turmaId} editavel={editavel} recarregar={r.recarregar} />
-          <table className="at-grade"><thead><tr>{SEM.map((s) => <th key={s}>{s}</th>)}</tr></thead>
+          <div className="at-legenda"><span className="ag-t-letivo">dia de aula</span><span className="ag-t-nao">sem aula / fora da turma</span><span className="ag-t-extra">aula extra</span>
+            <span className="ag-t-conselho">conselho de classe</span><span className="ag-t-acao">ação/evento</span>
+            {editavel && <small className="mudo">· clique num dia para marcar uma ação</small>}</div>
+          <table className="at-grade"><thead><tr>{SEM.map((x) => <th key={x}>{x}</th>)}</tr></thead>
             <tbody>{semanas.map((sem, i) => <tr key={i}>{sem.map((x, j) => {
               if (!x) return <td key={j} className="vazio" />;
               const es = porDia[x.data] || [];
-              return <td key={j} className={`${x.letivo && x.dia_da_turma ? "ag-t-letivo" : "ag-t-nao"}`} title={x.motivo || ""}
+              const fora = x.data < d.turma.data_inicio || x.data > d.turma.data_fim;
+              return <td key={j} className={`${x.letivo && x.dia_da_turma ? "ag-t-letivo" : "ag-t-nao"} ${x.data === hoje ? "at-hoje" : ""} ${fora ? "at-fora" : ""} ${editavel ? "clicavel" : ""}`}
+                title={x.motivo || (editavel ? "Clique para marcar uma ação neste dia" : "")}
                 onClick={() => editavel && setNovo({ data: x.data, tipo: x.letivo ? "conselho_classe" : "aula_extra" })}>
-                <span className="at-dia">{Number(x.data.slice(8))}</span>
-                {x.aulas > 0 && <small className="at-aulas">{x.aulas} aula(s)</small>}
-                {x.ead && <small className="mudo">EAD</small>}
+                <div className="at-dia-topo"><span className="at-dia">{Number(x.data.slice(8))}</span>
+                  {x.aulas > 0 && <span className="at-aulas" title="aulas programadas">{x.aulas} aula{x.aulas > 1 ? "s" : ""}</span>}
+                  {x.ead && <span className="at-ead">EAD</span>}</div>
                 {x.excecoes.map((e: any, k: number) => <small key={k} className="at-exc" title={e.tipo}>{e.codigo ? `${e.codigo} · ` : ""}{e.descricao || e.tipo}</small>)}
+                {!x.letivo && !x.excecoes.length && x.dia_da_turma && !fora && <small className="at-exc">sem aula</small>}
                 {es.map((e: any) => <button key={e.id} className={`at-ent ${COR[e.tipo]} st-${e.status}`} onClick={(ev) => { ev.stopPropagation(); setNovo(e); }}>
-                  {e.titulo}{e.hora_inicio ? ` ${e.hora_inicio}` : ""}</button>)}
+                  {ICONE[e.tipo] || ""} {e.titulo}{e.hora_inicio ? ` · ${e.hora_inicio}` : ""}</button>)}
               </td>;
             })}</tr>)}</tbody></table>
-          {d.entradas.length > 0 && <ul className="lista-limpa at-lista">{d.entradas.map((e: any) => <li key={e.id}>
-            <b>{dataBR(e.data)}</b> {e.hora_inicio ? `${e.hora_inicio}–${e.hora_fim} ` : ""}<span className={`at-ent ${COR[e.tipo]}`}>{e.tipo_rotulo}</span> {e.titulo}
-            {" "}<Badge tipo={e.status === "realizada" ? "ok" : e.status === "cancelada" ? "neutro" : "info"}>{e.status_rotulo}</Badge>
-            {e.suspende_aula && <small className="alerta-txt"> · sem aula</small>}{e.encaminhamentos && <small className="mudo"> · {e.encaminhamentos}</small>}</li>)}</ul>}
+          {d.entradas.length > 0 && <div className="at-mes-lista"><h4>Ações de {nomeMes.split(" ")[0].toLowerCase()}</h4>
+            {d.entradas.map((e: any) => <button key={e.id} className={`at-mes-item st-${e.status}`} onClick={() => setNovo(e)}>
+              <b>{dataBR(e.data).slice(0, 5)}</b><span className={`ac-tipo ${COR[e.tipo]}`}>{ICONE[e.tipo] || ""} {e.tipo_rotulo}</span>
+              <span className="at-mes-tit">{e.titulo}{e.hora_inicio ? ` · ${e.hora_inicio}–${e.hora_fim}` : ""}{e.suspende_aula && e.status !== "cancelada" && <span className="ac-semaula">sem aula</span>}</span>
+              <Badge tipo={e.status === "realizada" ? "ok" : e.status === "cancelada" ? "neutro" : e.data < hoje ? "alerta" : "info"}>{e.data < hoje && e.status === "planejada" ? "registrar resultado" : e.status_rotulo}</Badge>
+            </button>)}</div>}
         </>}
       </section>
       {novo && <EntradaAgenda v={novo} tipos={d?.tipos || []} editavel={editavel} salvar={salvar} apagar={apagar} fechar={() => setNovo(null)} />}
