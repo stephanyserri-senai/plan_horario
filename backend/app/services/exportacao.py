@@ -13,6 +13,8 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+from app.services import timbrado
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -226,7 +228,7 @@ def para_xlsx(abas: dict[str, list[dict]], titulo: str | None = None, meta: list
             ws.sheet_properties.tabColor = cor_aba
         cols = colunas(tipo, linhas)
         n = max(1, len(cols))
-        ws.cell(1, 1, INSTITUICAO).font = Font(name="Arial", size=9, color="595959")
+        timbrado.logo_excel(ws)  # timbrado SENAI: logo na linha 1
         ws.cell(2, 1, (titulos or {}).get(nome) or titulo or NOMES_ABA.get(nome, nome)).font = Font(name="Arial", bold=True, size=14, color=AZUL)
         r = 3
         for m in (meta or []):
@@ -292,8 +294,7 @@ def para_xlsx(abas: dict[str, list[dict]], titulo: str | None = None, meta: list
         ws.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=True)
         ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
         ws.print_title_rows = f"{r0}:{r0}"
-        ws.oddFooter.center.text = "Página &P de &N"
-        ws.oddFooter.right.text = INSTITUICAO
+        timbrado.rodape_excel(ws)
     out = io.BytesIO()
     wb.save(out)
     return out.getvalue()
@@ -426,7 +427,7 @@ def para_pdf(titulo: str, linhas: list[dict] | None = None, subtitulo: str | Non
 
 
 def montar_pdf(titulo: str, elems: list) -> bytes:
-    """Documento A4 paisagem com faixa de título e rodapé (página X de Y) em todas as páginas."""
+    """Documento A4 paisagem com o timbrado SENAI (logo, título e rodapé FINDES com a página) em todas as páginas."""
     from datetime import datetime
     from reportlab.platypus.doctemplate import PageTemplate, BaseDocTemplate
     from reportlab.platypus.frames import Frame
@@ -437,23 +438,12 @@ def montar_pdf(titulo: str, elems: list) -> bytes:
     class _Doc(BaseDocTemplate):
         pass
 
-    def faixa(c, doc):
-        c.saveState()
-        c.setFillColor(colors.HexColor("#1F4E79"))
-        c.rect(0, alt - 46, larg, 46, stroke=0, fill=1)
-        c.setFillColor(colors.white)
-        c.setFont("Helvetica", 8)
-        c.drawString(24, alt - 16, INSTITUICAO)
-        c.setFont("Helvetica-Bold", 13)
-        c.drawString(24, alt - 34, titulo[:120])
-        c.setFillColor(colors.HexColor("#595959"))
-        c.setFont("Helvetica", 7.5)
-        c.drawString(24, 14, f"Gerado em {gerado}")
-        c.drawRightString(larg - 24, 14, f"Página {doc.page}")
-        c.restoreState()
+    def faixa(c, doc):  # timbrado SENAI (cabeçalho com logo e faixas; rodapé FINDES) em todas as páginas
+        timbrado.desenhar_pdf(c, larg, alt, titulo, doc.page, gerado)
 
-    doc = _Doc(buf, pagesize=(larg, alt), leftMargin=24, rightMargin=24, topMargin=58, bottomMargin=30, title=titulo, author=INSTITUICAO)
-    doc.addPageTemplates([PageTemplate(id="p", frames=[Frame(24, 30, larg - 48, alt - 88, id="f")], onPage=faixa)])
+    topo, base = timbrado.PDF_TOPO, timbrado.PDF_BASE
+    doc = _Doc(buf, pagesize=(larg, alt), leftMargin=24, rightMargin=24, topMargin=topo, bottomMargin=base, title=titulo, author=INSTITUICAO)
+    doc.addPageTemplates([PageTemplate(id="p", frames=[Frame(24, base, larg - 48, alt - topo - base, id="f")], onPage=faixa)])
     doc.build(elems or [Spacer(1, 1)])
     return buf.getvalue()
 
