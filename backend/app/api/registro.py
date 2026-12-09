@@ -97,7 +97,9 @@ OFERTAS_POR_TIPO_CURSO = [(("aprendiz", "tecnic"), ["AIT"]), (("aprendiz", "basi
                           (("qualifica",), ["QUA", "QGR", "EMP", "PFP"]), (("basic",), ["QUA", "QGR", "EMP", "PFP"])]
 # Público da versão do PPC que já indica a modalidade. EMP (versão da empresa) num curso técnico = aprendizagem técnica (AIT).
 # (EMP só vira AIT em curso técnico; em aprendizagem genérica pode ser AIB ou AIT → quem cadastra escolhe.)
-OFERTA_DO_PUBLICO = {"AIT": ["AIT"], "AIB": ["AIB"], "QGR": ["QGR"], "SESI": ["HTI"], "NEM": ["HTI"], "HTI": ["HTI"], "PAGANTE": ["HTC", "QUA"]}
+# SEDU é sempre HTC; HTI (técnico integrado ao Novo Ensino Médio) é o SESI.
+OFERTA_DO_PUBLICO = {"AIT": ["AIT"], "AIB": ["AIB"], "QGR": ["QGR"], "SESI": ["HTI"], "NEM": ["HTI"], "HTI": ["HTI"], "SEDU": ["HTC"],
+                     "PAGANTE": ["HTC", "QUA"]}
 
 
 def _sem_acento(t: str | None) -> str:

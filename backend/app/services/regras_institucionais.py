@@ -114,7 +114,7 @@ def catalogo() -> list[dict]:
           "Toda nova turma nasce como uma demanda (empresa, SEDU, edital, comercial…) acompanhada pelo analista administrativo: "
           "solicitada → em análise → aguardando confirmação → confirmada, ou cancelada com motivo. Só passa a aguardar "
           "confirmação com curso (e versão, se houver mais de um público), tipo de oferta compatível com o tipo de curso "
-          "(técnico: HTC, AIT ou HTI — AIT em geral com a versão de PPC da empresa; aprendizagem técnica: AIT; aprendizagem básica: AIB; "
+          "(técnico: HTC, AIT ou HTI — versão SEDU = HTC, SESI = HTI, PPC da empresa (EMP) = AIT; aprendizagem técnica: AIT; aprendizagem básica: AIB; "
           "aprendizagem sem dizer: AIB ou AIT; qualificação: QUA, QGR, EMP ou PFP; aperfeiçoamento: APE ou EMP; "
           "especialização: ESP), unidade, turno, alunos, início, término e número da "
           "turma; ao CONFIRMAR a turma é criada com as UCs da versão e só então entra no ciclo de programação (gerador).",

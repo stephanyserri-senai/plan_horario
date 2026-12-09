@@ -179,5 +179,6 @@ def test_tipo_de_oferta_pelo_tipo_de_curso_e_versao():
     assert ofertas_do_curso("aprendizagem industrial") == ["AIB", "AIT"]
     assert ofertas_do_curso("") is None
     assert oferta_sugerida("técnico", "EMP") == "AIT" and oferta_sugerida("técnico", "SESI") == "HTI"
+    assert oferta_sugerida("técnico", "SEDU") == "HTC"  # SEDU sempre HTC; HTI é do SESI
     assert oferta_sugerida("técnico", "") is None and oferta_sugerida("aprendizagem industrial", "EMP") is None
     assert oferta_sugerida("qualificação", "EMP") == "EMP" and oferta_sugerida(None, "EMP") is None
