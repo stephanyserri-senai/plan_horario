@@ -64,6 +64,38 @@ function idDe(meta: EntMeta, l: any) {
   return meta.pk.map((k) => l[k]).join(":");
 }
 
+/** Vindo do Início ("Precisa de atenção"): as UCs cobradas da turma, o que está errado em cada uma e o botão para ajustar ali mesmo. */
+function CobrancaTurma({ cobrar, turmaId, versao, ajustar, podeEditar }: { cobrar: string; turmaId: string | null; versao: any; ajustar: (l: any) => void; podeEditar: boolean }) {
+  const casos = cobrar.split(",").map((x) => { const m = x.match(/^(\d+)([af])(s?)$/); return m ? { id: m[1], atrasado: m[2] === "a", sem_horario: !!m[3] } : null; })
+    .filter(Boolean) as { id: string; atrasado: boolean; sem_horario: boolean }[];
+  const linhas = useCarregar<any[]>(() => Promise.all(casos.map((c) => api.get(`/api/cadastros/turma_ucs${qs({ id: c.id, ativo: "" })}`)
+    .then((r: any) => r.itens?.[0]).catch(() => null))), [cobrar, versao]);
+  return (
+    <section className="cobranca card" aria-label="O que está sendo cobrado">
+      <div className="cobranca-cab">
+        <b>⏱ O que está sendo cobrado {turmaId && <>da turma <CelulaRef ent="turmas" id={Number(turmaId)} /></>}</b>
+        <Link className="btn-link" to="/">← voltar ao Início</Link>
+      </div>
+      <p className="sub">Ajuste a <b>data-limite</b> (prazo cobrado), a <b>situação</b> (ex.: pendente para o próximo semestre ou cancelada) ou o instrutor preferido.
+        Para a UC ganhar horário, gere ou ajuste a grade depois. Sugestões automáticas por caso em <Link to="/gargalos">Riscos e gargalos</Link>.</p>
+      <ul className="cobranca-lista">
+        {casos.map((c, k) => {
+          const l = linhas.dados?.[k];
+          return (
+            <li key={c.id} className={c.atrasado ? "uc-atrasada" : "uc-curta"}>
+              <span className="cobranca-uc">{l ? <CelulaRef ent="ucs" id={l.uc_id} /> : "…"}</span>
+              <span className={`atencao-etiqueta forte ${c.atrasado ? "et-erro" : "et-alerta"}`}>{c.atrasado ? "termina depois do prazo" : "folga curta"}</span>
+              {c.sem_horario && <span className="atencao-etiqueta">sem horário</span>}
+              {l && <span className="mudo">prazo {l.data_limite ? dataBR(l.data_limite) : "do semestre"} · {l.situacao}</span>}
+              {l && podeEditar && <button className="btn btn-primario btn-pequeno" onClick={() => ajustar(l)}>✎ Ajustar</button>}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 function CelulaRef({ ent, id }: { ent: string; id: any }) {
   const ops = useOpcoes(ent);
   return <>{id == null ? <span className="mudo">—</span> : rotuloDe(ops, id)}</>;
@@ -269,7 +301,8 @@ export function ListaEntidade({ ent }: { ent: string }) {
   const [q, setQ] = useState("");
   const [pagina, setPagina] = useState(1);
   const [ativo, setAtivo] = useState<string>("true");
-  const [filtros, setFiltros] = useState<Record<string, string>>(() => (sp.get("id") ? { id: sp.get("id")! } : {}) as Record<string, string>);
+  const filtrosUrl = () => ({ ...(sp.get("id") ? { id: sp.get("id")! } : {}), ...(ent === "turma_ucs" && sp.get("turma_id") ? { turma_id: sp.get("turma_id")! } : {}) }) as Record<string, string>;
+  const [filtros, setFiltros] = useState<Record<string, string>>(filtrosUrl);
   const [edicao, setEdicao] = useState<any | null>(null);
   const [erro, setErro] = useState<any>(null);
   const [historico, setHistorico] = useState<any[] | null>(null);
@@ -283,7 +316,7 @@ export function ListaEntidade({ ent }: { ent: string }) {
   const resumo = useCarregar<any>(() => (ent === "instrutores" ? api.get(`/api/instrutores/resumo${qs({ cenario_id: cenario?.id })}`) : Promise.resolve(null)), [ent, unidadeTopo, cenario?.id]);
   const [ordem, setOrdem] = useState("nome");
   const [rapido, setRapido] = useState("");
-  useEffect(() => { setPagina(1); setFiltros((sp.get("id") ? { id: sp.get("id")! } : {}) as Record<string, string>); }, [ent, sp]);
+  useEffect(() => { setPagina(1); setFiltros(filtrosUrl()); }, [ent, sp]);
   const porPagina = ent === "instrutores" ? 60 : ent === "turmas" ? 100 : 25;
   const lista = useCarregar(() => api.get(`/api/cadastros/${ent}${qs({ q, pagina, por_pagina: porPagina, ativo: meta?.inativavel ? ativo : "", ...filtros })}`),
     [ent, q, pagina, ativo, JSON.stringify(filtros), meta?.inativavel]);
@@ -363,6 +396,8 @@ export function ListaEntidade({ ent }: { ent: string }) {
 
   return (
     <div>
+      {ent === "turma_ucs" && sp.get("cobrar") && <CobrancaTurma cobrar={sp.get("cobrar")!} turmaId={sp.get("turma_id")} versao={lista.dados}
+        ajustar={(l) => setEdicao({ ...l })} podeEditar={pode("cadastros.editar")} />}
       <div className="filtros">
         <input type="search" placeholder={`Pesquisar ${meta.busca.join(", ") || ""}`} aria-label="Pesquisar" value={q} onChange={(e) => { setQ(e.target.value); setPagina(1); }} />
         {meta.inativavel && (

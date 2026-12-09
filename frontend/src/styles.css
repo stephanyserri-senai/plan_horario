@@ -1679,3 +1679,15 @@ span.at-ent { display: inline-block; width: auto; }
 .rx-ctl { border: 1px solid var(--borda); border-radius: 10px; padding: 8px 12px; display: grid; gap: 2px; }
 .rx-ctl b { font-size: .85rem; } .rx-ctl-n { font-size: 1.3rem; font-weight: 700; } .rx-ctl small { font-size: .76rem; }
 .wf-embutido-acoes { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+
+/* Turma × UC vindo do Início: o que está sendo cobrado da turma */
+.cobranca { border-left: 4px solid var(--erro); margin-bottom: 12px; }
+.cobranca-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cobranca-lista { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+.cobranca-lista li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; border-left: 3px solid var(--borda); background: var(--fundo); border-radius: 6px; }
+.cobranca-lista li.uc-atrasada { border-left-color: var(--erro); }
+.cobranca-lista li.uc-curta { border-left-color: var(--alerta); }
+.cobranca-lista li .btn { margin-left: auto; }
+.cobranca-uc { font-weight: 600; flex: 1 1 220px; }
+.atencao-etiqueta.et-erro { background: var(--erro-bg); color: var(--erro); font-weight: 600; }
+.atencao-etiqueta.et-alerta { background: var(--alerta-bg); color: var(--alerta); font-weight: 600; }

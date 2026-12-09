@@ -850,18 +850,21 @@ def painel(cenario_id: int, ctx: Contexto = Depends(requer("alocacoes.ler")), db
     # agrupado por TURMA: um cartão por turma, com as UCs críticas dela em etiquetas
     grupos: dict = {}
     for i in sorted((i for i in ucs if i["critico"]), key=lambda i: i["folga_dias"]):
-        g = grupos.setdefault(i["turma_codigo"], [])
+        g = grupos.setdefault((i["turma_codigo"], i["turma_id"]), [])
         if all(u["codigo"] != i["codigo"] for u in g):
-            g.append({"codigo": i["codigo"], "nome": i["nome"], "atrasado": bool(i["atrasado"]),
+            g.append({"codigo": i["codigo"], "nome": i["nome"], "atrasado": bool(i["atrasado"]), "turma_uc_id": int(str(i["id"]).split(":")[1]),
                       "folga_dias": i["folga_dias"], "sem_horario": bool(i["sem_horario"])})
-    for turma, lista in list(grupos.items())[:6]:
+    for (turma, turma_id), lista in list(grupos.items())[:6]:
         atrasadas = sum(u["atrasado"] for u in lista)
         curtas = len(lista) - atrasadas
         sem_h = sum(u["sem_horario"] for u in lista)
         etiquetas = ([f"{atrasadas} UC(s) depois do prazo"] if atrasadas else []) + ([f"{curtas} UC(s) com folga curta"] if curtas else []) \
             + (["sem horário"] if sem_h and sem_h == len(lista) else [f"{sem_h} sem horário"] if sem_h else [])
         atencao.append({"tipo": "bloqueio" if atrasadas else "alerta", "categoria": "uc", "titulo": turma, "ucs": lista, "etiquetas": etiquetas,
-                        "texto": f"{turma}: " + "; ".join(f"{u['codigo']} {u['nome']}" for u in lista), "link": "/cronograma"})
+                        "texto": f"{turma}: " + "; ".join(f"{u['codigo']} {u['nome']}" for u in lista),
+                        # leva às UCs da turma (Turma × UC), onde se ajusta o que está sendo cobrado: a = depois do prazo, f = folga curta
+                        "link": f"/cadastros/turmas?aba=turma_ucs&turma_id={turma_id}&cobrar="
+                                + ",".join(f"{u['turma_uc_id']}{'a' if u['atrasado'] else 'f'}{'s' if u['sem_horario'] else ''}" for u in lista)})
     if val and val.total_bloqueios:
         atencao.append({"tipo": "bloqueio", "texto": f"{val.total_bloqueios} conflito(s) na grade", "link": "/planejamento?aba=validacao"})
     if excecoes:
