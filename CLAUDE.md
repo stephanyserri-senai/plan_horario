@@ -133,7 +133,7 @@ UC transversal/técnica, substituição, solicitações, quadro 5:4...) estão e
   horas programadas/executadas (realizada ou data passada)/canceladas com motivo (`alocacoes.observacao`), UCs com prazo no semestre que ficaram
   pendentes e a causa (`CAUSAS`), funil do workflow, controle da operação, capacidade e quadro por curso. Só leitura, consultas em lote.
 - Timbrado SENAI em todo download (Excel e PDF): `services/timbrado.py` (logo e faixas em `app/assets`, recortados do Timbrado_-_SENAI.dotx; rodapé FINDES),
-  aplicado em `exportacao.montar_pdf` (todo PDF), `exportacao.para_xlsx` e `exportacao_planilhas._titulo/_salvar`. Modelos de importação (`modelos_planilha.py`) ficam sem logo: o importador lê o cabeçalho.
+  aplicado em `exportacao.montar_pdf` (todo PDF), `exportacao.para_xlsx` e `exportacao_planilhas._titulo/_salvar`. Modelos de importação (`modelos_planilha.py`) também: logo na linha 1 (imagem, sem células), título 2, instruções 3, cabeçalho 4 — o importador pega a 1ª linha com 2+ células.
 - Menu do frontend agrupado por tarefa e página inicial por perfil (`INICIO_POR_PERFIL` no App); guia em docs/GUIA_POR_PERFIL.md.
 - Importação com erros: `confirmar` com `manter_erros` grava as linhas certas e devolve `pendente` (nova prévia só das linhas com erro,
   `opcoes.somente_linhas`); o pop-up `CorrigirErros` (Importacao.tsx) edita os campos (`brutos` + `sugestoes`), revalida via `remapear` com

@@ -15,7 +15,7 @@ def preencher(db, tipo, linhas):
     """Abre o modelo gerado e escreve as linhas na área amarela (logo após os exemplos), como o usuário faria."""
     wb = load_workbook(io.BytesIO(gerar_modelo(db, tipo)))
     ws = wb["Preencher"]
-    inicio = next(i for i in range(4, 20) if not str(ws.cell(row=i, column=1).value or "").startswith("EXEMPLO"))
+    inicio = next(i for i in range(5, 20) if not str(ws.cell(row=i, column=1).value or "").startswith("EXEMPLO"))
     for k, linha in enumerate(linhas):
         for j, v in enumerate(linha, start=1):
             ws.cell(row=inicio + k, column=j, value=v)
@@ -115,7 +115,7 @@ def test_modelo_levantamento_lista_de_modalidade(db, mundo):
     db.commit()
     wb = load_workbook(io.BytesIO(gerar_modelo(db, "levantamento_instrutores")))
     ws = wb["Preencher"]
-    col = next(c.column_letter for c in ws[3] if c.value and str(c.value).startswith("Modalidade"))
+    col = next(c.column_letter for c in ws[4] if c.value and str(c.value).startswith("Modalidade"))
     dv = next(d for d in ws.data_validations.dataValidation if any(str(r).startswith(f"{col}") for r in d.sqref.ranges))
     ref = dv.formula1.replace("$", "").split("!")[1]
     valores = [c.value for linha in wb["Listas"][ref] for c in linha if c.value]

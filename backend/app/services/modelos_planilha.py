@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Area, TipoAmbiente, Unidade
+from app.services import timbrado
 
 FONTE = "Arial"
 AZUL = PatternFill("solid", fgColor="1F4E79")
@@ -153,15 +154,19 @@ def gerar_modelo(db: Session, tipo: str, dados: list[list] | None = None) -> byt
     ws = wb.active
     ws.title = "Preencher"
     cols = cfg["colunas"]
-    ws["A1"] = f"{'Cadastro atual' if dados is not None else 'Modelo de importação'} — {cfg['titulo']}"
-    ws["A1"].font = Font(name=FONTE, bold=True, size=13)
-    ws["A2"] = (cfg["resumo"] + " Preencha a partir da linha 5 (células amarelas). Colunas com * são obrigatórias. "
+    # linha 1: logo do timbrado (imagem, sem células preenchidas: a importação não a confunde com o cabeçalho)
+    timbrado.logo_excel(ws)
+    timbrado.rodape_excel(ws)
+    n_ex_prev = 0 if dados is not None else max(len([x for x in c[5:] if x is not None]) for c in cols)
+    ws["A2"] = f"{'Cadastro atual' if dados is not None else 'Modelo de importação'} — {cfg['titulo']}"
+    ws["A2"].font = Font(name=FONTE, bold=True, size=13, color=timbrado.AZUL_SENAI.lstrip("#"))
+    ws["A3"] = (cfg["resumo"] + f" Preencha a partir da linha {5 + n_ex_prev} (células amarelas). Colunas com * são obrigatórias. "
                 "Linhas que começam com EXEMPLO são ignoradas na importação: apague-as ou deixe-as. Envie em Importar planilha.")
-    ws["A2"].font = Font(name=FONTE, size=9, italic=True)
-    ws["A2"].alignment = Alignment(wrap_text=True, vertical="top")
-    ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=len(cols))
-    ws.row_dimensions[2].height = 48
-    lin_cab = 3
+    ws["A3"].font = Font(name=FONTE, size=9, italic=True)
+    ws["A3"].alignment = Alignment(wrap_text=True, vertical="top")
+    ws.merge_cells(start_row=3, start_column=1, end_row=3, end_column=len(cols))
+    ws.row_dimensions[3].height = 48
+    lin_cab = 4
     for j, (cab, obrig, _exp, _lista, larg, *_ex) in enumerate(cols, start=1):
         c = ws.cell(row=lin_cab, column=j, value=cab + (" *" if obrig else ""))
         c.font = Font(name=FONTE, bold=True, color="FFFFFF", size=10)
@@ -193,7 +198,7 @@ def gerar_modelo(db: Session, tipo: str, dados: list[list] | None = None) -> byt
             c.border = BORDA
             c.font = Font(name=FONTE, size=10)
     ws.freeze_panes = ws.cell(row=lin_cab + 1, column=1)
-    # o cabeçalho reconhecido pela importação é a linha 3: o título (linha 1) tem 1 célula e é ignorado
+    # o cabeçalho reconhecido pela importação é a linha 4: logo (linha 1, imagem), título e instruções (1 célula cada) são ignorados
     # Listas
     wl = wb.create_sheet("Listas")
     for j, (nome, valores) in enumerate(listas.items(), start=1):
@@ -215,24 +220,26 @@ def gerar_modelo(db: Session, tipo: str, dados: list[list] | None = None) -> byt
         dv.add(f"{get_column_letter(j)}{lin_cab + 1}:{get_column_letter(j)}{primeira + 199}")
     # Instruções
     wi = wb.create_sheet("Instruções")
-    wi["A1"] = cfg["titulo"]
-    wi["A1"].font = Font(name=FONTE, bold=True, size=13)
-    wi["A2"] = cfg["resumo"]
-    wi["A2"].font = Font(name=FONTE)
-    wi["A2"].alignment = Alignment(wrap_text=True)
-    wi.merge_cells("A2:C2")
-    wi.row_dimensions[2].height = 45
+    timbrado.logo_excel(wi)
+    timbrado.rodape_excel(wi)
+    wi["A2"] = cfg["titulo"]
+    wi["A2"].font = Font(name=FONTE, bold=True, size=13, color=timbrado.AZUL_SENAI.lstrip("#"))
+    wi["A3"] = cfg["resumo"]
+    wi["A3"].font = Font(name=FONTE)
+    wi["A3"].alignment = Alignment(wrap_text=True)
+    wi.merge_cells("A3:C3")
+    wi.row_dimensions[3].height = 45
     for j, t in enumerate(("Coluna", "Obrigatória", "O que preencher"), start=1):
-        c = wi.cell(row=4, column=j, value=t)
+        c = wi.cell(row=5, column=j, value=t)
         c.font = Font(name=FONTE, bold=True, color="FFFFFF")
         c.fill = AZUL
-    for i, (cab, obrig, exp, *_r) in enumerate(cols, start=5):
+    for i, (cab, obrig, exp, *_r) in enumerate(cols, start=6):
         for j, v in enumerate((cab, "Sim" if obrig else "Não", exp), start=1):
             c = wi.cell(row=i, column=j, value=v)
             c.font = Font(name=FONTE)
             c.alignment = Alignment(wrap_text=True, vertical="top")
     if tipo in ("ambientes", "levantamento_instrutores"):
-        r = len(cols) + 6
+        r = len(cols) + 7
         wi.cell(row=r, column=1, value="Áreas por unidade").font = Font(name=FONTE, bold=True)
         for k, (a, u) in enumerate(areas, start=r + 1):
             wi.cell(row=k, column=1, value=u).font = Font(name=FONTE)
