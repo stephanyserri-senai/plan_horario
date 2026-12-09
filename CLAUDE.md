@@ -101,7 +101,8 @@ UC transversal/técnica, substituição, solicitações, quadro 5:4...) estão e
   (`/api/diarias`, situação em `POST /api/diarias/{id}/situacao`: solicitada → aprovada → paga, ou recusada/cancelada com motivo); aviso no portal.
 - Instrutor: `gestor_imediato` e uniforme (`jaleco_np`, `jaleco_pmg`, `jaleco_num` (qualquer número), `tamanho_blusa`, `numero_botina`) no cadastro, no
   portal (tamanhos editáveis pelo instrutor), na planilha de levantamento (modelo, importação `CAMPOS_UNIFORME` e exportação).
-- Entrada de turmas (regra ENTRADA_TURMAS): `services/entradas_turma.py`, tabela `entradas_turma`, página `/entradas` (quadro por etapa:
+- Entrada de turmas (regra ENTRADA_TURMAS): `services/entradas_turma.py`, tabela `entradas_turma`, página `/entradas` "Workflow de turmas" (linha do tempo das entradas/previsões e quadro por etapa;
+  `POST /api/entradas-turma/simular` simula entrada salva ou rascunho na capacidade do semestre sem gravar — `entradas_turma.simular`;
   solicitada → em_analise → aguardando_confirmacao → confirmada | cancelada com motivo; `pendencias` = checklist). Confirmar cria a turma
   via `cadastros.criar` (só a confirmada entra no gerador). Perfil `analista_adm` (permissão `entradas.gerenciar`; supervisão também).
 - Calendário/ações da turma (regra CALENDARIO_TURMA): `services/agenda_turma.py`, tabela `agenda_turma`, página `/turmas-acompanhamento`;

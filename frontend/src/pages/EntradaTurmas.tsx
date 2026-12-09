@@ -13,16 +13,29 @@ const DIAS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const VAZIO = { titulo: "", origem: "", cliente: "", curso_id: "", matriz_id: "", tipo_oferta: "", numero_turma: "", unidade_id: "", turno_id: "",
   qtd_alunos: "", data_inicio: "", data_fim: "", dias_possiveis: [0, 1, 2, 3, 4], prioridade: 3, observacoes: "" };
 
-/** Workflow de entrada de turmas: a demanda é acompanhada até ter curso, datas, turno… e só ao CONFIRMAR vira turma
- *  e entra no ciclo de programação. Analista administrativo conduz; supervisão também pode. */
+const COR: Record<string, string> = { solicitada: "#8a94a6", em_analise: "#2f6fab", aguardando_confirmacao: "#d9822b", confirmada: "#1e7d4f", cancelada: "#c0392b" };
+const VIAB: Record<string, [string, string]> = { provavel: ["ok", "Cabe — capacidade suficiente"], condicionada: ["alerta", "Cabe com ajustes"],
+  inviavel_sem_novos_recursos: ["erro", "Não cabe sem novos recursos"] };
+const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+
+/** Workflow de turmas: a demanda é acompanhada até ter curso, datas, turno… e só ao CONFIRMAR vira turma e entra no ciclo
+ *  de programação. Linha do tempo mostra entradas e previsões; qualquer entrada ainda não alinhada (ou um rascunho) pode
+ *  ser SIMULADA contra a capacidade do semestre sem gravar nada. Analista administrativo conduz; supervisão também pode. */
 export default function EntradaTurmas() {
   const { pode, aviso } = useApp();
   const editavel = pode("entradas.gerenciar");
   const r = useCarregar<any>(() => api.get("/api/entradas-turma"), []);
   const [aberta, setAberta] = useState<any>(null);
+  const [visao, setVisao] = useState<"tempo" | "quadro">("tempo");
   const [mostrarCanceladas, setMostrarCanceladas] = useState(false);
+  const [busca, setBusca] = useState("");
   const d = r.dados;
+  const itens = (d?.itens || []).filter((i: any) => (mostrarCanceladas || i.status !== "cancelada")
+    && (!busca || [i.titulo, i.cliente, i.curso, i.origem, i.turma].join(" ").toLowerCase().includes(busca.toLowerCase())));
   const colunas = (d?.etapas || []).filter((e: any) => mostrarCanceladas || e.valor !== "cancelada");
+  const previsoes = (d?.itens || []).filter((i: any) => !["confirmada", "cancelada"].includes(i.status));
+  const alunosPrev = previsoes.reduce((a: number, i: any) => a + (Number(i.qtd_alunos) || 0), 0);
   const mover = async (e: any, para: string) => {
     let nota: string | null = null;
     if (para === "cancelada") { nota = window.prompt("Motivo do cancelamento:"); if (!nota) return; }
@@ -33,18 +46,32 @@ export default function EntradaTurmas() {
     } catch (er: any) { aviso(er.message, "erro"); }
   };
   return (
-    <Pagina titulo="Entrada de turmas" descricao="Acompanhe cada demanda de turma até a confirmação: alocar curso, versão, unidade, turno, datas e alunos. Só a turma CONFIRMADA vira turma e entra na programação (gerador de horários)."
-      acoes={editavel && <button className="btn btn-primario" onClick={() => setAberta({ ...VAZIO, __nova: true })}>+ Nova demanda</button>}>
+    <Pagina titulo="Workflow de turmas" descricao="Entradas e previsões de turmas, da demanda até a confirmação. Clique numa entrada para ver, alinhar ou simular se ela cabe no semestre. Só a turma CONFIRMADA vira turma e entra no gerador de horários."
+      acoes={<span className="acoes-linha">
+        <button className="btn" onClick={() => setAberta({ ...VAZIO, __nova: true, __simular: true })}>🔮 Simular possível entrada</button>
+        {editavel && <button className="btn btn-primario" onClick={() => setAberta({ ...VAZIO, __nova: true })}>+ Nova demanda</button>}</span>}>
       {r.carregando && !d && <p role="status">Carregando…</p>}
       {r.erro && <div className="erro-box">{r.erro}</div>}
       {d && <>
-        <div className="wf-resumo">{d.etapas.map((e: any) => <span key={e.valor} className={`wf-etapa-chip t-${e.valor}`}><b>{e.total}</b> {e.rotulo}</span>)}
-          <label className="wf-canceladas"><input type="checkbox" checked={mostrarCanceladas} onChange={(e) => setMostrarCanceladas(e.target.checked)} /> mostrar canceladas</label></div>
+        <div className="wf-funil" aria-label="Etapas">
+          {d.etapas.filter((e: any) => e.valor !== "cancelada").map((e: any, k: number) => (
+            <div key={e.valor} className="wf-funil-etapa" style={{ borderColor: COR[e.valor] }}>
+              <b style={{ color: COR[e.valor] }}>{e.total}</b><span>{e.rotulo}</span>{k < 3 && <i aria-hidden>›</i>}</div>))}
+          <div className="wf-funil-etapa wf-funil-prev"><b>{previsoes.length}</b><span>previsões em aberto{alunosPrev ? ` · ${alunosPrev} alunos` : ""}</span></div>
+        </div>
+        <div className="wf-barra">
+          <span className="seg-botoes" role="tablist">
+            <button className={`btn btn-pequeno ${visao === "tempo" ? "btn-primario" : ""}`} onClick={() => setVisao("tempo")}>📅 Linha do tempo</button>
+            <button className={`btn btn-pequeno ${visao === "quadro" ? "btn-primario" : ""}`} onClick={() => setVisao("quadro")}>🗂 Quadro por etapa</button></span>
+          <input type="search" placeholder="Buscar demanda, cliente, curso…" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          <label className="wf-canceladas"><input type="checkbox" checked={mostrarCanceladas} onChange={(e) => setMostrarCanceladas(e.target.checked)} /> mostrar canceladas</label>
+        </div>
+        {visao === "tempo" ? <LinhaDoTempo itens={itens} abrir={setAberta} /> : (
         <div className="wf-quadro" style={{ gridTemplateColumns: `repeat(${colunas.length}, minmax(240px, 1fr))` }}>
           {colunas.map((col: any) => (
             <section key={col.valor} className={`wf-coluna t-${col.valor}`} aria-label={col.rotulo}>
-              <h3>{col.rotulo} <small className="mudo">({col.total})</small></h3>
-              {d.itens.filter((i: any) => i.status === col.valor).map((i: any) => (
+              <h3>{col.rotulo} <small className="mudo">({itens.filter((i: any) => i.status === col.valor).length})</small></h3>
+              {itens.filter((i: any) => i.status === col.valor).map((i: any) => (
                 <article key={i.id} className="wf-card" onClick={() => setAberta(i)} role="button" tabIndex={0}
                   onKeyDown={(ev) => { if (ev.key === "Enter") setAberta(i); }}>
                   <b>{i.titulo}</b>
@@ -60,19 +87,94 @@ export default function EntradaTurmas() {
                       title={p === "confirmada" && !i.pode_confirmar ? "Preencha o que falta" : undefined} onClick={() => mover(i, p)}>{ACAO[p]}</button>)}
                   </span>}
                 </article>))}
-              {!d.itens.some((i: any) => i.status === col.valor) && <p className="mudo wf-vazio">Nada aqui.</p>}
+              {!itens.some((i: any) => i.status === col.valor) && <p className="mudo wf-vazio">Nada aqui.</p>}
             </section>))}
-        </div>
+        </div>)}
       </>}
-      {aberta && <FichaEntrada e={aberta} editavel={editavel && !["confirmada"].includes(aberta.status)} origens={d?.origens || []}
+      {aberta && <FichaEntrada key={aberta.id || "nova"} e={aberta} editavel={editavel && !["confirmada"].includes(aberta.status)} origens={d?.origens || []}
         fechar={() => setAberta(null)} salvo={(x) => { r.recarregar(); setAberta(x); }} mover={mover} />}
     </Pagina>
   );
 }
 
+/** Linha do tempo (Gantt por mês): cada entrada é uma barra do início ao término, na cor da etapa; as previsões (ainda não
+ *  confirmadas) ficam tracejadas. Entradas sem data vão para a lista "sem data". Clicar abre a ficha (e o simulador). */
+function LinhaDoTempo({ itens, abrir }: { itens: any[]; abrir: (i: any) => void }) {
+  const hoje = new Date(); const hojeIso = iso(hoje);
+  const comData = itens.filter((i) => i.data_inicio).sort((a, b) => a.data_inicio.localeCompare(b.data_inicio));
+  const semData = itens.filter((i) => !i.data_inicio);
+  const ini0 = comData.length ? comData[0].data_inicio : hojeIso;
+  const fim0 = comData.reduce((m, i) => ((i.data_fim || i.data_inicio) > m ? (i.data_fim || i.data_inicio) : m), hojeIso);
+  const a = new Date(Math.min(new Date(ini0).getTime(), hoje.getTime())); a.setDate(1);
+  const meses: Date[] = [];
+  for (let m = new Date(a); meses.length < 36 && (meses.length < 12 || iso(m) <= fim0); m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) meses.push(m);
+  const t0 = meses[0].getTime(); const t1 = new Date(meses[meses.length - 1].getFullYear(), meses[meses.length - 1].getMonth() + 1, 1).getTime();
+  const pos = (s: string) => Math.max(0, Math.min(100, ((new Date(s + "T12:00").getTime() - t0) / (t1 - t0)) * 100));
+  return (
+    <div className="wf-tempo">
+      {comData.length === 0 && <p className="mudo">Nenhuma entrada com data de início. Preencha as datas para vê-las na linha do tempo.</p>}
+      {comData.length > 0 && <div className="wf-gantt" role="list">
+        <div className="wf-g-linha wf-g-cab"><span className="wf-g-rot">Entrada</span>
+          <div className="wf-g-trilha">{meses.map((m, k) => <span key={k} className={`wf-g-mes ${m.getMonth() === 0 ? "ano" : ""}`}
+            style={{ left: `${(k / meses.length) * 100}%`, width: `${100 / meses.length}%` }}>{MES[m.getMonth()]}{m.getMonth() === 0 || k === 0 ? ` ${String(m.getFullYear()).slice(2)}` : ""}</span>)}</div></div>
+        {comData.map((i) => {
+          const l = pos(i.data_inicio); const w = Math.max(1.2, pos(i.data_fim || i.data_inicio) - l);
+          const prev = !["confirmada", "cancelada"].includes(i.status);
+          return (
+            <div key={i.id} className="wf-g-linha" role="listitem">
+              <button className="wf-g-rot btn-link" onClick={() => abrir(i)} title={i.curso || ""}>
+                <b>{i.titulo}</b><small className="mudo">{[i.cliente || i.origem, i.turno, i.qtd_alunos ? `${i.qtd_alunos} al.` : ""].filter(Boolean).join(" · ")}</small></button>
+              <div className="wf-g-trilha">
+                {meses.map((_, k) => <span key={k} className="wf-g-grade" style={{ left: `${(k / meses.length) * 100}%` }} />)}
+                <span className="wf-g-hoje" style={{ left: `${pos(hojeIso)}%` }} />
+                <button className={`wf-g-barra ${prev ? "prev" : ""} t-${i.status}`} style={{ left: `${l}%`, width: `${w}%`, ["--c" as any]: COR[i.status] }}
+                  onClick={() => abrir(i)} title={`${i.titulo} — ${i.status_rotulo}\n${dataBR(i.data_inicio)} a ${i.data_fim ? dataBR(i.data_fim) : "?"}${i.pendencias?.length && prev ? `\nFalta: ${i.pendencias.join(", ")}` : ""}`}>
+                  <span>{i.turma || i.status_rotulo}</span></button>
+              </div>
+            </div>);
+        })}
+      </div>}
+      <div className="wf-legenda">{Object.entries(COR).map(([k, c]) => <span key={k}><i style={{ background: c }} /> {ACAO_ROT[k]}</span>)}
+        <span><i className="prev" /> previsão (ainda não confirmada)</span><span><i className="hoje" /> hoje</span></div>
+      {semData.length > 0 && <div className="wf-semdata"><b>Sem data ainda ({semData.length}):</b>
+        {semData.map((i) => <button key={i.id} className="wf-chip" style={{ borderColor: COR[i.status] }} onClick={() => abrir(i)}>{i.titulo}</button>)}</div>}
+    </div>
+  );
+}
+const ACAO_ROT: Record<string, string> = { solicitada: "Solicitada", em_analise: "Em análise", aguardando_confirmacao: "Aguardando confirmação", confirmada: "Confirmada", cancelada: "Cancelada" };
+
+/** Resultado da simulação da entrada: cabe ou não, carga semanal a mais, UCs sem instrutor/ambiente e o que foi suposto. */
+function ResultadoSimulacao({ s }: { s: any }) {
+  const [tom, txt] = VIAB[s.viabilidade_estimada] || ["info", s.viabilidade_estimada];
+  const ucs = s.compatibilidade_por_uc || [];
+  return (
+    <div className={`wf-sim t-${tom}`} role="status">
+      <div className="wf-sim-topo"><Badge tipo={tom}>{txt}</Badge>
+        <span>+{s.carga_horaria_adicional_semanal_h} h/semana · déficit novo {s.deficit_adicional_h} h · gargalos {s.antes.gargalos} → {s.depois.gargalos}</span></div>
+      {s.supostos?.length > 0 && <p className="mudo"><small>Suposto para simular (ainda não definido): {s.supostos.join("; ")}.</small></p>}
+      {s.ucs_sem_instrutor?.length > 0 && <p className="erro-txt"><small>Sem instrutor habilitado: {s.ucs_sem_instrutor.join(", ")}</small></p>}
+      {s.ucs_sem_ambiente?.length > 0 && <p className="erro-txt"><small>Sem ambiente compatível: {s.ucs_sem_ambiente.join(", ")}</small></p>}
+      <details><summary>UCs da versão {s.versao} ({ucs.length})</summary>
+        <table className="tabela wf-sim-tab"><thead><tr><th>UC</th><th>Instrutores habilitados</th><th>Ambientes</th></tr></thead>
+          <tbody>{ucs.map((u: any) => <tr key={u.uc}><td title={u.nome}>{u.uc} <small className="mudo">{u.nome}</small></td>
+            <td className={u.instrutores_habilitados.length ? "" : "erro-txt"} title={u.instrutores_habilitados.join(", ")}>{u.instrutores_habilitados.length || "nenhum"}</td>
+            <td className={u.ambientes_compativeis.length ? "" : "erro-txt"} title={u.ambientes_compativeis.join(", ")}>{u.ambientes_compativeis.length || "nenhum"}</td></tr>)}</tbody></table></details>
+      {s.condicoes_necessarias?.length > 0 && <><b>Para caber:</b><ul>{s.condicoes_necessarias.map((c: string, k: number) => <li key={k}><small>{c}</small></li>)}</ul></>}
+      <p className="mudo"><small>{s.aviso} Nada foi gravado.</small></p>
+    </div>
+  );
+}
+
 function FichaEntrada({ e, editavel, origens, fechar, salvo, mover }: { e: any; editavel: boolean; origens: string[]; fechar: () => void;
   salvo: (x: any) => void; mover: (e: any, p: string) => void }) {
-  const { aviso } = useApp();
+  const { aviso, cenario } = useApp();
+  const [sim, setSim] = useState<any>(null);
+  const [simulando, setSimulando] = useState(false);
+  const simular = async () => {
+    setSimulando(true); setSim(null);
+    try { const corpo: any = { cenario_id: cenario?.id }; Object.keys(VAZIO).forEach((k) => { corpo[k] = v[k]; }); setSim(await api.post("/api/entradas-turma/simular", corpo)); }
+    catch (er: any) { aviso(er.message, "erro"); } finally { setSimulando(false); }
+  };
   const [v, setV] = useState<any>({ ...VAZIO, ...e, dias_possiveis: e.dias_possiveis || [0, 1, 2, 3, 4] });
   const cursos = useOpcoes("cursos");
   const unidades = useOpcoes("unidades");
@@ -84,11 +186,14 @@ function FichaEntrada({ e, editavel, origens, fechar, salvo, mover }: { e: any; 
     try { const x = v.__nova ? await api.post("/api/entradas-turma", corpo) : await api.put(`/api/entradas-turma/${e.id}`, corpo); aviso("Demanda salva."); salvo(x); }
     catch (er: any) { aviso(er.message, "erro"); }
   };
-  const dis = !editavel;
+  const soSimular = !!e.__simular;
+  const dis = !editavel && !soSimular;
+  const naoAlinhada = !["confirmada", "cancelada"].includes(e.status);
   return (
-    <Modal titulo={v.__nova ? "Nova demanda de turma" : `Demanda: ${e.titulo}`} aberto fechar={fechar} largo>
+    <Modal titulo={soSimular ? "Simular possível entrada" : v.__nova ? "Nova demanda de turma" : `Demanda: ${e.titulo}`} aberto fechar={fechar} largo>
       {!v.__nova && <p><Badge tipo={TOM[e.status] || "info"}>{e.status_rotulo}</Badge>{e.turma && <> · turma <Link to={`/cadastros/turmas`}>{e.turma}</Link></>}
         {e.pendencias?.length > 0 && e.status !== "confirmada" && <span className="alerta-txt"> · falta: {e.pendencias.join(", ")}</span>}</p>}
+      {soSimular && <p className="sub">Preencha o que já se sabe (curso e unidade bastam) e clique em <b>Simular</b>: o sistema soma a turma à capacidade do semestre e diz se cabe. Nada é gravado{editavel ? " — se gostar, salve como demanda" : ""}.</p>}
       <div className="form-grid">
         <Campo rotulo="Título da demanda" obrigatorio><input disabled={dis} value={v.titulo} onChange={(x) => set("titulo", x.target.value)} placeholder="ex.: Eletricista — Empresa X" /></Campo>
         <Campo rotulo="Origem"><select disabled={dis} value={v.origem || ""} onChange={(x) => set("origem", x.target.value)}><option value="">—</option>{origens.map((o) => <option key={o}>{o}</option>)}</select></Campo>
@@ -111,8 +216,11 @@ function FichaEntrada({ e, editavel, origens, fechar, salvo, mover }: { e: any; 
       <Campo rotulo="Observações"><textarea disabled={dis} rows={3} value={v.observacoes || ""} onChange={(x) => set("observacoes", x.target.value)} /></Campo>
       {e.historico?.length > 0 && <details className="wf-hist"><summary>Histórico ({e.historico.length})</summary>
         <ul>{e.historico.map((h: any, i: number) => <li key={i}><small>{h.em.replace("T", " ")} · {h.por || "—"}: {h.de ? `${h.de} → ` : ""}{h.para}{h.nota ? ` — ${h.nota}` : ""}</small></li>)}</ul></details>}
+      {sim && <ResultadoSimulacao s={sim} />}
       <div className="acoes">
-        {editavel && <button className="btn btn-primario" onClick={salvar}>Salvar</button>}
+        {(soSimular || naoAlinhada) && <button className={`btn ${soSimular ? "btn-primario" : ""}`} disabled={simulando || !v.curso_id || !v.unidade_id}
+          title={!v.curso_id || !v.unidade_id ? "Escolha curso e unidade" : "Ver se a turma cabe no semestre (não grava nada)"} onClick={simular}>{simulando ? "Simulando…" : "🔮 Simular"}</button>}
+        {editavel && <button className={`btn ${soSimular ? "" : "btn-primario"}`} onClick={salvar}>{soSimular ? "Salvar como demanda" : "Salvar"}</button>}
         {!v.__nova && editavel && (e.proximos || []).map((p: string) => <button key={p} className="btn" disabled={p === "confirmada" && !e.pode_confirmar} onClick={() => mover(e, p)}>{ACAO[p]}</button>)}
         <button className="btn" onClick={fechar}>Fechar</button>
       </div>

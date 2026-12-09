@@ -47,7 +47,7 @@ const MENU: { grupo: string; itens: Item[] }[] = [
     { para: "/relatorios", rotulo: "Relatórios", icone: "⎙", acao: "exportacao.executar" },
   ] },
   { grupo: "Turmas", itens: [
-    { para: "/entradas", rotulo: "Entrada de turmas", icone: "📥", acao: "entradas.gerenciar|cadastros.ler" },
+    { para: "/entradas", rotulo: "Workflow de turmas", icone: "🔀", acao: "entradas.gerenciar|cadastros.ler" },
     { para: "/cadastros/turmas", rotulo: "Turmas", icone: "👥", acao: "cadastros.ler" },
     { para: "/turmas-acompanhamento", rotulo: "Acompanhamento das turmas", icone: "📅", acao: "turmas.acompanhar|cadastros.ler" },
     { para: "/epis", rotulo: "EPIs das turmas", icone: "🦺", acao: "cadastros.ler" },
@@ -84,7 +84,7 @@ const MENU: { grupo: string; itens: Item[] }[] = [
   ] },
 ];
 
-/** Página inicial de cada perfil: analista abre a Entrada de turmas; orientação, o Acompanhamento das turmas. */
+/** Página inicial de cada perfil: analista abre o Workflow de turmas; orientação, o Acompanhamento das turmas. */
 const INICIO_POR_PERFIL: Record<string, string> = { analista_adm: "/entradas", orientador: "/turmas-acompanhamento" };
 
 /** Trabalho por semestre: escolhe-se o semestre; a versão só aparece quando há mais de uma (ex.: publicada + proposta). */

@@ -1,4 +1,4 @@
-"""Workflow de entrada de turmas (aba "Entrada de turmas").
+"""Workflow de entrada de turmas (página "Workflow de turmas").
 
 Uma demanda de turma (empresa, SEDU, edital, comercial…) é registrada e acompanhada pelo analista administrativo:
 solicitada → em análise → aguardando confirmação → CONFIRMADA (vira turma e entra no ciclo de programação) — ou
@@ -168,3 +168,57 @@ def listar(db: Session, unidades=None) -> dict:
              if unidades is None or e.unidade_id is None or e.unidade_id in unidades]
     return {"etapas": [{"valor": k, "rotulo": v, "total": sum(1 for i in itens if i["status"] == k)} for k, v in ETAPAS],
             "itens": itens, "origens": ORIGENS}
+
+
+def simular(db: Session, d: dict, cenario_id: int | None = None) -> dict:
+    """Simula a entrada (salva ou só um rascunho, ainda não alinhada): soma a demanda da turma à capacidade do cenário
+    (verificação rápida do simulador, sem gravar nada) e diz se cabe, com instrutores e ambientes por UC.
+    O que não foi definido ainda recebe um valor provisório, informado em `supostos`."""
+    from app.api.cadastros import _matriz_padrao
+    from app.models import CenarioPlanejamento
+    from app.services import simulador
+    e = EntradaTurma()
+    _preencher(e, {**d, "titulo": d.get("titulo") or "Simulação"})
+    if not e.curso_id:
+        raise EntradaInvalida("Escolha o curso para simular.")
+    if not e.unidade_id:
+        raise EntradaInvalida("Escolha a unidade para simular.")
+    supostos = []
+    m = db.get(MatrizCurricular, e.matriz_id) if e.matriz_id else _matriz_padrao(db, e.curso_id, e.tipo_oferta)
+    if m is None:
+        raise EntradaInvalida("O curso não tem versão da matriz para simular.")
+    if not e.matriz_id:
+        supostos.append(f"versão {m.tipo_oferta or 'todos os públicos'} · v{m.versao} (a padrão do curso)")
+    d0 = e.data_inicio
+    if not d0:
+        d0 = date.today()
+        supostos.append(f"início em {d0.strftime('%d/%m/%Y')}")
+    d1 = e.data_fim
+    if not d1 or d1 < d0:
+        from datetime import timedelta
+        d1 = d0 + timedelta(days=180)
+        supostos.append(f"término em {d1.strftime('%d/%m/%Y')} (6 meses)")
+    alunos = e.qtd_alunos or 30
+    if not e.qtd_alunos:
+        supostos.append("30 alunos")
+    if not e.turno_id:
+        supostos.append("qualquer turno")
+    if cenario_id is None or db.get(CenarioPlanejamento, cenario_id) is None:
+        cens = db.scalars(select(CenarioPlanejamento).where(CenarioPlanejamento.tipo == "planejamento")
+                          .order_by(CenarioPlanejamento.id.desc())).all()
+
+        def nota(c):  # o semestre que contém o início, de preferência publicado
+            cobre = bool(c.periodo_inicio and c.periodo_fim and c.periodo_inicio <= d0 <= c.periodo_fim)
+            return (cobre, c.estado == "publicado", c.id)
+        cen = max(cens, key=nota, default=None)
+        if cen is None:
+            raise EntradaInvalida("Não há cenário de planejamento para comparar.")
+        cenario_id = cen.id
+    p = {"curso_id": e.curso_id, "matriz_id": m.id, "unidade_id": e.unidade_id, "turno_id": e.turno_id, "quantidade_turmas": 1,
+         "alunos_por_turma": alunos, "data_inicio": d0.isoformat(), "data_fim": d1.isoformat(), "num_grupos": 1, "ucs_sequenciais": True,
+         "dias_semana": e.dias_possiveis or [0, 1, 2, 3, 4]}
+    r = simulador.simular_agregada(db, p, cenario_id)
+    sem = [c["uc"] for c in r["compatibilidade_por_uc"] if not c["instrutores_habilitados"]]
+    sem_amb = [c["uc"] for c in r["compatibilidade_por_uc"] if not c["ambientes_compativeis"]]
+    return {**r, "cenario_id": cenario_id, "parametros": p, "supostos": supostos, "versao": f"{m.tipo_oferta or 'todos'} · v{m.versao}",
+            "ucs_sem_instrutor": sem, "ucs_sem_ambiente": sem_amb}

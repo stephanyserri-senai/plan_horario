@@ -33,6 +33,15 @@ def criar_entrada(d: dict = Body(...), ctx: Contexto = Depends(get_contexto), db
     return entradas_turma.serializar(db, e)
 
 
+@router.post("/entradas-turma/simular")
+def simular_entrada(d: dict = Body(...), ctx: Contexto = Depends(get_contexto), db: Session = Depends(get_db)):
+    """Simula uma entrada (salva ou rascunho ainda não alinhado) sem gravar nada: {campos da entrada…, "cenario_id"?}."""
+    from app.services import entradas_turma
+    ctx.exigir_algum("entradas.gerenciar", "simulacao.executar")
+    cid = d.get("cenario_id")
+    return entradas_turma.simular(db, d, int(cid) if cid else None)
+
+
 @router.put("/entradas-turma/{eid}")
 def alterar_entrada(eid: int, d: dict = Body(...), ctx: Contexto = Depends(get_contexto), db: Session = Depends(get_db)):
     from app.services import entradas_turma

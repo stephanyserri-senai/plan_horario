@@ -67,6 +67,25 @@ def test_workflow_de_entrada_ate_confirmar(db, mundo):
     assert c.get("/api/entradas-turma").json()["etapas"][3]["total"] == 1
 
 
+def test_simular_entrada_nao_alinhada(db, mundo):
+    """O analista simula uma entrada (rascunho, sem gravar) contra a capacidade do semestre; o que falta é suposto."""
+    from app.models import EntradaTurma
+    m = mundo
+    m.matriz.situacao = "vigente"
+    db.commit()
+    _usuario(db, "analista_adm", "analista@teste")
+    c = _cli("analista@teste")
+    assert c.post("/api/entradas-turma/simular", json={"titulo": "x"}).status_code == 422  # sem curso
+    r = c.post("/api/entradas-turma/simular", json={"curso_id": m.curso.id, "unidade_id": m.unidade.id, "turno_id": m.manha.id,
+                                                    "data_inicio": "2026-08-03", "data_fim": "2026-12-18", "cenario_id": m.cen.id})
+    assert r.status_code == 200, r.text
+    s = r.json()
+    assert s["viabilidade_estimada"] in ("provavel", "condicionada", "inviavel_sem_novos_recursos")
+    assert len(s["compatibilidade_por_uc"]) == 3 and "30 alunos" in s["supostos"]
+    assert s["cenario_id"] == m.cen.id
+    assert db.scalar(select(func.count()).select_from(EntradaTurma)) == 0  # nada gravado
+
+
 def test_calendario_e_acoes_da_turma(db, mundo):
     from app.core.errors import ConflitoValidacao
     from app.services.alocacao import criar_aula
