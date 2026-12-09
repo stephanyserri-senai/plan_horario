@@ -8,6 +8,35 @@ import { useApp } from "../contexto";
 import { semestreDe } from "../semestre";
 
 const ICONE: Record<string, string> = { ok: "✔", atencao: "!", andamento: "…", pendente: "", futuro: "" };
+const TIPO_ATENCAO: Record<string, { icone: string; rotulo: string }> = {
+  bloqueio: { icone: "!", rotulo: "urgente(s)" }, alerta: { icone: "⚠", rotulo: "aviso(s)" }, info: { icone: "i", rotulo: "informativo(s)" },
+};
+/** Um aviso do Início: ícone pelo tipo, título, motivo em destaque e as turmas (até 4 + "+N"). */
+function ItemAtencao({ a }: { a: any }) {
+  const tipo = a.tipo in TIPO_ATENCAO ? a.tipo : "info";
+  const t = TIPO_ATENCAO[tipo];
+  const turmas: string[] = a.turmas || [];
+  const [motivo, ...outras]: string[] = a.etiquetas || [];
+  return (
+    <li>
+      <Link to={a.link} className={`atencao-item at-${tipo}`} title={turmas.length > 4 ? turmas.join(", ") : undefined}>
+        <span className="atencao-ico" aria-hidden="true">{a.categoria === "uc" ? "⏱" : t.icone}</span>
+        <span className="atencao-corpo">
+          <span className="atencao-titulo">{a.titulo || a.texto}</span>
+          {(motivo || turmas.length) ? <span className="atencao-tags">
+            {motivo && <span className="atencao-etiqueta forte">{motivo}</span>}
+            {outras.map((e) => <span key={e} className="atencao-etiqueta">{e}</span>)}
+            {turmas.slice(0, 4).map((tm) => <span key={tm} className="atencao-turma">{tm}</span>)}
+            {turmas.length > 4 && <span className="atencao-turma">+{turmas.length - 4}</span>}
+          </span> : null}
+        </span>
+        <span className="sr">({t.rotulo})</span>
+        <span className="atencao-seta" aria-hidden="true">›</span>
+      </Link>
+    </li>
+  );
+}
+const ORDEM_TIPO = ["bloqueio", "alerta", "info"];
 const ROTULO: Record<string, string> = { ok: "Concluído", atencao: "Requer atenção", andamento: "Em andamento", pendente: "A fazer", futuro: "Depois" };
 
 /** Início: o semestre como fluxo de trabalho + visão geral + o que precisa de atenção. */
@@ -68,15 +97,23 @@ export default function Inicio() {
           </section>
 
           <section className="card" aria-label="Precisa de atenção">
-            <h2>Precisa de atenção</h2>
-            {d.atencao.length === 0 ? <p className="ok-txt">✔ Nada precisa de atenção agora.</p> :
-              <ul className="lista-atencao">
-                {d.atencao.map((a: any, i: number) => (
-                  <li key={i} className={`tom-${a.tipo === "bloqueio" ? "erro" : a.tipo === "alerta" ? "alerta" : "ok"}`}>
-                    <Link to={a.link}>{a.texto}</Link>
-                  </li>
-                ))}
-              </ul>}
+            <div className="atencao-cab">
+              <h2>Precisa de atenção</h2>
+              {d.atencao.length > 0 && <div className="atencao-contagem">
+                {(["bloqueio", "alerta", "info"] as const).map((t) => {
+                  const n = d.atencao.filter((a: any) => a.tipo === t).length;
+                  return n ? <span key={t} className={`atencao-pilula at-${t}`}>{n} {TIPO_ATENCAO[t].rotulo}</span> : null;
+                })}
+              </div>}
+            </div>
+            {d.atencao.length === 0 ? <p className="atencao-vazio">✔ Nada precisa de atenção agora.</p> :
+              [["Prazos das UCs", d.atencao.filter((a: any) => a.categoria === "uc")], ["Operação", d.atencao.filter((a: any) => a.categoria !== "uc").sort((x: any, y: any) => ORDEM_TIPO.indexOf(x.tipo) - ORDEM_TIPO.indexOf(y.tipo))]]
+                .filter(([, itens]: any) => itens.length).map(([nome, itens]: any) => (
+                <div key={nome} className="atencao-grupo">
+                  <h3>{nome}</h3>
+                  <ul className="lista-atencao">{itens.map((a: any, i: number) => <ItemAtencao key={i} a={a} />)}</ul>
+                </div>
+              ))}
           </section>
         </div>
 
