@@ -167,9 +167,6 @@ function ResultadoSimulacao({ s }: { s: any }) {
   );
 }
 
-/** Público da versão que já diz a modalidade (versão "AIT" → oferta AIT) ou o cliente (SESI → HTI, Novo Ensino Médio). */
-const OFERTA_DO_PUBLICO: Record<string, string> = { AIT: "AIT", AIB: "AIB", QGR: "QGR", EMP: "EMP", SESI: "HTI", NEM: "HTI", HTI: "HTI" };
-
 function FichaEntrada({ e, editavel, origens, tiposOferta, fechar, salvo, mover }: { e: any; editavel: boolean; origens: string[];
   tiposOferta: { valor: string; rotulo: string }[]; fechar: () => void; salvo: (x: any) => void; mover: (e: any, p: string) => void }) {
   const { aviso, cenario, unidade: unidadeTopo } = useApp();
@@ -204,10 +201,8 @@ function FichaEntrada({ e, editavel, origens, tiposOferta, fechar, salvo, mover 
       if (permitidas && a.tipo_oferta && !permitidas.includes(a.tipo_oferta)) return { ...a, tipo_oferta: "" };
       if (a.tipo_oferta || !a.matriz_id) return a;
       const pub = String(versoesUso.find((x: any) => String(x.id) === String(a.matriz_id))?.tipo_oferta || "").toUpperCase();
-      const pelo = OFERTA_DO_PUBLICO[pub];
-      if (pelo && (!permitidas || permitidas.includes(pelo))) return { ...a, tipo_oferta: pelo };
-      if (permitidas?.length === 1) return { ...a, tipo_oferta: permitidas[0] };
-      return a;
+      const sug = curso?.oferta_por_publico?.[pub];  // regra única do backend (registro.oferta_sugerida)
+      return sug ? { ...a, tipo_oferta: sug } : a;
     });
   }, [v.curso_id, v.matriz_id, versoes.dados, curso?.ofertas?.join(",")]);
   const tituloSugerido = curso ? [curso.rotulo.split(" – ")[0], v.cliente || versaoSel?.tipo_oferta || v.tipo_oferta].filter(Boolean).join(" — ") : "";

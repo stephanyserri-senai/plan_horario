@@ -168,3 +168,16 @@ def test_perfis_novos_tem_as_acoes(db, mundo):
     ctx_a, ctx_o = carregar_contexto(db, an), carregar_contexto(db, orient)
     assert ctx_a.pode("entradas.gerenciar") and not ctx_a.pode("alocacoes.editar")
     assert ctx_o.pode("turmas.acompanhar") and not ctx_o.pode("entradas.gerenciar") and not ctx_o.pode("cadastros.editar")
+
+
+def test_tipo_de_oferta_pelo_tipo_de_curso_e_versao():
+    """Aprendizagem pode ser técnica (AIT) ou básica (AIB); EMP (PPC da empresa) em curso técnico sugere AIT; sem dúvida, não adivinha."""
+    from app.api.registro import oferta_sugerida, ofertas_do_curso
+    assert ofertas_do_curso("Técnico") == ["HTC", "AIT", "HTI"]
+    assert ofertas_do_curso("Aprendizagem Industrial Técnica") == ["AIT"]  # não cai na regra de curso técnico
+    assert ofertas_do_curso("Aprendizagem Industrial Básica") == ["AIB"]
+    assert ofertas_do_curso("aprendizagem industrial") == ["AIB", "AIT"]
+    assert ofertas_do_curso("") is None
+    assert oferta_sugerida("técnico", "EMP") == "AIT" and oferta_sugerida("técnico", "SESI") == "HTI"
+    assert oferta_sugerida("técnico", "") is None and oferta_sugerida("aprendizagem industrial", "EMP") is None
+    assert oferta_sugerida("qualificação", "EMP") == "EMP" and oferta_sugerida(None, "EMP") is None

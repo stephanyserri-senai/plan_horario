@@ -400,6 +400,12 @@ def _derivar(db: Session, ent: str, dados: dict, obj=None) -> dict:
         curso_id = d.get("curso_id") or (obj.curso_id if obj else None)
         curso = db.get(Curso, int(curso_id)) if curso_id else None
         if curso:
+            tipo_env = (d.get("_tipo_oferta") or "").strip().upper()
+            if tipo_env:  # modalidade escolhida no formulário: tem de caber no tipo de curso (técnico: HTC, AIT, HTI…)
+                from app.api.registro import ofertas_do_curso
+                permitidas = ofertas_do_curso(curso.tipo)
+                if permitidas and tipo_env not in permitidas:
+                    raise EntradaInvalida(f"Curso {curso.tipo} ({curso.codigo}) aceita só {', '.join(permitidas)} como tipo de oferta, não {tipo_env}.")
             trocou_curso = obj is None or ("curso_id" in d and int(d["curso_id"]) != obj.curso_id)
             if vazio("matriz_id") and trocou_curso:
                 # cada público (SEDU, PAGANTE, SESI, EMP, QGR...) tem o seu desenho curricular: com mais de um, a turma escolhe
@@ -765,6 +771,11 @@ def opcoes(ent: str, q: str | None = None, limite: int = 500, db: Session = Depe
             stmt = stmt.where(cond)
     res = []
     filtrada = "filtro_unidade" in ctx.extra
+    publicos: dict[int, set] = {}
+    if ent == "cursos":  # públicos das versões em uso, numa consulta só
+        for cid, pub in db.execute(select(MatrizCurricular.curso_id, MatrizCurricular.tipo_oferta).where(
+                MatrizCurricular.ativo.is_(True), MatrizCurricular.situacao != "encerrada")):
+            publicos.setdefault(cid, set()).add((pub or "").upper())
     for o in db.scalars(stmt.limit(limite)):
         s = serializar(o, ent, ctx, leve=True)
         rotulo = s["_rotulo"]
@@ -775,10 +786,11 @@ def opcoes(ent: str, q: str | None = None, limite: int = 500, db: Session = Depe
             item["unidade_id"] = s["unidade_id"]
         if "area_id" in s:
             item["area_id"] = s["area_id"]
-        if ent == "cursos":
-            from app.api.registro import ofertas_do_curso
+        if ent == "cursos":  # tipos de oferta do curso e a sugerida para cada público de versão (regra única: registro)
+            from app.api.registro import oferta_sugerida, ofertas_do_curso
             item["tipo"] = s.get("tipo")
             item["ofertas"] = ofertas_do_curso(s.get("tipo"))
+            item["oferta_por_publico"] = {p: oferta_sugerida(s.get("tipo"), p) for p in publicos.get(o.id, ())}
         if ent == "turmas":  # a grade usa para marcar os dias EAD (turmas 80-20) no turno da turma
             item.update({"turno_id": o.turno_id, "curso_id": o.curso_id, "dias_ead": list(o.dias_ead or []), "data_inicio": o.data_inicio.isoformat(),
                          "data_fim": o.data_fim.isoformat()})

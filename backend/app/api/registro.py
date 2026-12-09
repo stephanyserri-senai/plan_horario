@@ -88,21 +88,46 @@ TIPOS_OFERTA = [
     {"valor": "ESP", "rotulo": "ESP – Especialização técnica"},
 ]
 
-# Tipos de oferta que cabem em cada tipo de curso (cursos.tipo, texto livre: casado por palavra-chave, sem acento).
-# Curso técnico → HTC, AIT ou HTI; aprendizagem → AIB ou AIT; qualificação → QUA, QGR, EMP, PFP; aperfeiçoamento → APE, EMP;
-# especialização → ESP. Tipo de curso desconhecido → todos.
-OFERTAS_POR_TIPO_CURSO = [("especializa", ["ESP"]), ("tecnic", ["HTC", "AIT", "HTI"]), ("aprendiz", ["AIB", "AIT"]),
-                          ("aperfei", ["APE", "EMP"]), ("qualifica", ["QUA", "QGR", "EMP", "PFP"]), ("basic", ["QUA", "QGR", "EMP", "PFP"])]
+# Tipos de oferta que cabem em cada tipo de curso (cursos.tipo, texto livre: casado por palavras-chave, sem acento, NA ORDEM abaixo —
+# "aprendizagem industrial técnica" é aprendizagem, não habilitação técnica). Aprendizagem pode ser técnica (AIT) ou básica (AIB);
+# curso técnico → HTC, AIT (aprendizagem técnica, em geral com a versão de PPC da empresa) ou HTI; qualificação → QUA, QGR, EMP, PFP;
+# aperfeiçoamento → APE, EMP; especialização → ESP. Tipo de curso desconhecido → todos. ÚNICA fonte desta regra (frontend usa `opcoes`).
+OFERTAS_POR_TIPO_CURSO = [(("aprendiz", "tecnic"), ["AIT"]), (("aprendiz", "basic"), ["AIB"]), (("aprendiz",), ["AIB", "AIT"]),
+                          (("especializa",), ["ESP"]), (("tecnic",), ["HTC", "AIT", "HTI"]), (("aperfei",), ["APE", "EMP"]),
+                          (("qualifica",), ["QUA", "QGR", "EMP", "PFP"]), (("basic",), ["QUA", "QGR", "EMP", "PFP"])]
+# Público da versão do PPC que já indica a modalidade. EMP (versão da empresa) num curso técnico = aprendizagem técnica (AIT).
+# (EMP só vira AIT em curso técnico; em aprendizagem genérica pode ser AIB ou AIT → quem cadastra escolhe.)
+OFERTA_DO_PUBLICO = {"AIT": ["AIT"], "AIB": ["AIB"], "QGR": ["QGR"], "SESI": ["HTI"], "NEM": ["HTI"], "HTI": ["HTI"], "PAGANTE": ["HTC", "QUA"]}
+
+
+def _sem_acento(t: str | None) -> str:
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", (t or "").lower()) if unicodedata.category(c) != "Mn")
 
 
 def ofertas_do_curso(tipo_curso: str | None) -> list[str] | None:
     """Tipos de oferta permitidos para o tipo de curso; None = sem restrição (tipo vazio ou desconhecido)."""
-    import unicodedata
-    t = "".join(c for c in unicodedata.normalize("NFD", (tipo_curso or "").lower()) if unicodedata.category(c) != "Mn")
-    for chave, ofertas in OFERTAS_POR_TIPO_CURSO:
-        if chave in t:
+    t = _sem_acento(tipo_curso)
+    for chaves, ofertas in OFERTAS_POR_TIPO_CURSO:
+        if all(k in t for k in chaves):
             return ofertas
     return None
+
+
+def oferta_sugerida(tipo_curso: str | None, publico: str | None) -> str | None:
+    """Oferta que se preenche sozinha para a versão escolhida, só quando não há dúvida: a primeira indicada pelo público que o
+    curso aceita (EMP em curso técnico → AIT), ou a única que o curso aceita. Senão None: quem cadastra escolhe."""
+    permitidas = ofertas_do_curso(tipo_curso)
+    if permitidas is None:
+        return None  # tipo de curso desconhecido: não adivinha
+    pub = (publico or "").strip().upper()
+    indicadas = OFERTA_DO_PUBLICO.get(pub, [])
+    if pub == "EMP":  # versão do PPC da empresa
+        indicadas = ["AIT"] if "HTC" in permitidas else ["EMP"]
+    for o in indicadas:
+        if o in permitidas:
+            return o
+    return permitidas[0] if permitidas and len(permitidas) == 1 else None
 
 
 # Nome da versão do curso (mesma sigla, currículos diferentes): pode ser o CLIENTE (SEDU, PAGANTE = balcão pagante, SESI…)

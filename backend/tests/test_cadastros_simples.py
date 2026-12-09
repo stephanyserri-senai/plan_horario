@@ -43,6 +43,13 @@ def test_cadastros_preenchem_campos_repetidos(db, mundo):
     assert t["_numero"] == "12" and t["_tipo_oferta"] == "HTC"
     assert "Habilitação técnica" in t["nome"] and "Matutino" in t["nome"]
     assert db.scalar(select(TurmaUC).where(TurmaUC.turma_id == t["id"])) is not None  # UCs ligadas
+    # curso técnico: só HTC, AIT ou HTI como tipo de oferta
+    from app.models import Curso
+    db.get(Curso, curso["id"]).tipo = "técnico"
+    db.commit()
+    r = c.post("/api/cadastros/turmas", json={"curso_id": curso["id"], "_numero": "14", "_tipo_oferta": "QUA", "turno_id": manha.id,
+                                              "qtd_alunos": 30, "data_inicio": "2026-08-03", "data_fim": "2026-12-18"}, headers=h)
+    assert r.status_code == 422 and "HTC, AIT, HTI" in r.text
     # sem número: mensagem clara
     r = c.post("/api/cadastros/turmas", json={"curso_id": curso["id"]}, headers=h)
     assert r.status_code in (400, 422) and "número da turma" in r.text

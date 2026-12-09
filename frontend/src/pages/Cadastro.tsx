@@ -139,6 +139,7 @@ export function Formulario({ meta, valores, setValores }: { meta: EntMeta; valor
       const c = cursos.find((x: any) => String(x.id) === String(v));
       if (c?.unidade_id && String(c.unidade_id) !== String(valores.unidade_id)) { n.unidade_id = c.unidade_id; n.turno_id = ""; }
       n.matriz_id = "";  // a versão (PAGANTE, SEDU, SESI, EMP, QGR…) é do curso escolhido
+      if (c?.ofertas && n._tipo_oferta && !c.ofertas.includes(n._tipo_oferta)) n._tipo_oferta = "";
     }
     setValores(n);
   };
@@ -154,7 +155,24 @@ export function Formulario({ meta, valores, setValores }: { meta: EntMeta; valor
     if (c.tipo === "competencias") return <CompetenciasUCs key={c.nome} valores={valores} set={(v) => set("ucs_competencia", v)} />;
     if (c.tipo === "jornada") return <JornadaInstrutor key={c.nome} valores={valores} setVarios={setVarios} />;
     if (c.nome === "matriz_id" && meta.chave === "turmas") return <VersaoDoCurso key={c.nome} c={c} cursoId={valores.curso_id} v={valores.matriz_id}
-      set={(v) => set("matriz_id", v)} />;
+      set={(v, pub) => {
+        // a versão é escolhida por quem cadastra; a oferta só se preenche sozinha sem dúvida (regra única do backend:
+        // registro.oferta_sugerida — EMP em curso técnico → AIT, SESI → HTI; aprendizagem genérica: quem cadastra escolhe AIB ou AIT)
+        const cur = cursos.find((x: any) => String(x.id) === String(valores.curso_id));
+        const ok = (t: string) => !cur?.ofertas || cur.ofertas.includes(t);
+        const tipo = valores._tipo_oferta && ok(valores._tipo_oferta) ? valores._tipo_oferta : "";
+        setVarios({ matriz_id: v, _tipo_oferta: tipo || cur?.oferta_por_publico?.[String(pub || "").toUpperCase()] || "" });
+      }} />;
+    if (c.nome === "_tipo_oferta" && meta.chave === "turmas") {
+      const cur = cursos.find((x: any) => String(x.id) === String(valores.curso_id));
+      const perm: string[] | null = cur?.ofertas || null;
+      const ops = (c.opcoes || []).filter((o: any) => !perm || perm.includes(o.valor) || o.valor === valores._tipo_oferta);
+      const travado = !valores.curso_id || !valores.matriz_id;
+      return <Campo key={c.nome} rotulo={c.rotulo} ajuda={perm ? `Curso ${cur?.tipo || ""}: ${perm.join(", ")}` : c.ajuda}>
+        <select value={valores._tipo_oferta || ""} disabled={travado} onChange={(e) => set("_tipo_oferta", e.target.value)}>
+          <option value="">{!valores.curso_id ? "Escolha o curso primeiro" : !valores.matriz_id ? "Escolha o público / versão primeiro" : "—"}</option>
+          {ops.map((o: any) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}</select></Campo>;
+    }
     return <CampoEntrada key={c.nome} c={c} v={valores[c.nome]} set={(v) => set(c.nome, v)} unidadeId={unidadeCtx}
       excluir={c.nome === "areas_ids" ? valores.area_id : undefined} />;
   };
@@ -630,7 +648,7 @@ function ordenarInstrutores(itens: any[], ordem: string, ad: Record<number, any>
 }
 
 /** Turma: versão do curso (mesma sigla, currículos por público — PAGANTE, SEDU, SESI, EMP, QGR…), só as versões do curso escolhido. */
-function VersaoDoCurso({ c, cursoId, v, set }: { c: CampoMeta; cursoId: any; v: any; set: (v: any) => void }) {
+function VersaoDoCurso({ c, cursoId, v, set }: { c: CampoMeta; cursoId: any; v: any; set: (v: any, publico?: string) => void }) {
   const r = useCarregar<any>(() => (cursoId ? api.get(`/api/cadastros/matrizes?curso_id=${cursoId}&por_pagina=100&ativo=true`) : Promise.resolve(null)), [cursoId]);
   const vs: any[] = (r.dados?.itens || []).filter((m: any) => m.situacao !== "encerrada");
   // cada público (SEDU, PAGANTE, SESI, EMP, QGR...) tem o seu desenho curricular, mesmo no mesmo curso
@@ -643,7 +661,7 @@ function VersaoDoCurso({ c, cursoId, v, set }: { c: CampoMeta; cursoId: any; v: 
     setPub(p);
     const doPublico = vs.filter((m: any) => (m.tipo_oferta || "") === p);
     const vig = doPublico.find((m: any) => m.situacao === "vigente") || doPublico[0];
-    set(vig ? String(vig.id) : "");
+    set(vig ? String(vig.id) : "", p);
   };
   const versoes = publico == null ? [] : vs.filter((m: any) => (m.tipo_oferta || "") === publico);
   const rot = (p: string) => p || "Todos os públicos";
@@ -659,7 +677,7 @@ function VersaoDoCurso({ c, cursoId, v, set }: { c: CampoMeta; cursoId: any; v: 
           </div>}
       </Campo>
       {publico != null && versoes.length > 1 && <Campo rotulo={c.rotulo} ajuda={c.ajuda}>
-        <select value={v ?? ""} onChange={(e) => set(e.target.value)}>
+        <select value={v ?? ""} onChange={(e) => set(e.target.value, publico ?? "")}>
           {versoes.map((m: any) => <option key={m.id} value={m.id}>{m._etiqueta ? `${m._etiqueta} — ` : ""}{rot(m.tipo_oferta)} · versão {m.versao}{m.situacao !== "vigente" ? ` (${m.situacao})` : ""}</option>)}
         </select>
       </Campo>}
