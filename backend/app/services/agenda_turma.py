@@ -166,7 +166,7 @@ def calendario(db: Session, turma_id: int, mes: str | None = None, cenario_id: i
 
 def acoes(db: Session, unidades=None, de: date | None = None, ate: date | None = None, tipo: str | None = None) -> list[dict]:
     """Ações da orientação de todas as turmas (painel da orientação)."""
-    q = select(AgendaTurma, Turma.codigo, Turma.unidade_id).join(Turma, Turma.id == AgendaTurma.turma_id).where(Turma.simulacao_id.is_(None))
+    q = select(AgendaTurma, Turma.codigo, Turma.unidade_id, Turma.nome).join(Turma, Turma.id == AgendaTurma.turma_id).where(Turma.simulacao_id.is_(None))
     if de:
         q = q.where(AgendaTurma.data >= de)
     if ate:
@@ -174,8 +174,8 @@ def acoes(db: Session, unidades=None, de: date | None = None, ate: date | None =
     if tipo:
         q = q.where(AgendaTurma.tipo == tipo)
     res = []
-    for a, cod, un in db.execute(q.order_by(AgendaTurma.data, Turma.codigo)):
+    for a, cod, un, nome in db.execute(q.order_by(AgendaTurma.data, Turma.codigo)):
         if unidades is not None and un not in unidades:
             continue
-        res.append({**serializar(a), "turma": cod})
+        res.append({**serializar(a), "turma": cod, "turma_nome": nome})
     return res

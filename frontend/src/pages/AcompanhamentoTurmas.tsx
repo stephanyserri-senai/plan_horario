@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api, dataBR } from "../api";
 import { Abas, Badge, Campo, Modal, Pagina, useCarregar } from "../components/ui";
@@ -103,12 +103,15 @@ function CalendarioTurma() {
   );
 }
 
-function EntradaAgenda({ v: v0, tipos, editavel, salvar, apagar, fechar }: { v: any; tipos: any[]; editavel: boolean; salvar: (v: any) => void;
-  apagar: (v: any) => void; fechar: () => void }) {
+function EntradaAgenda({ v: v0, tipos, editavel, salvar, apagar, fechar, turmas }: { v: any; tipos: any[]; editavel: boolean; salvar: (v: any) => void;
+  apagar: (v: any) => void; fechar: () => void; turmas?: any[] }) {
   const [v, setV] = useState<any>({ titulo: "", descricao: "", hora_inicio: "", hora_fim: "", suspende_aula: v0.tipo === "sem_aula", status: "planejada", encaminhamentos: "", ...v0 });
   const set = (k: string, x: any) => setV((a: any) => ({ ...a, [k]: x }));
   return (
     <Modal titulo={v.id ? "Entrada do calendário da turma" : "Nova entrada no calendário da turma"} aberto fechar={fechar}>
+      {turmas && !v.id && <Campo rotulo="Turma" obrigatorio><select value={v.turma_id || ""} onChange={(e) => set("turma_id", e.target.value)}>
+        <option value="">Escolha a turma…</option>{turmas.map((t: any) => <option key={t.id} value={t.id}>{t.rotulo}</option>)}</select></Campo>}
+      {v.id && v.turma && <p className="sub">Turma <b>{v.turma}</b>{v.turma_nome ? ` · ${v.turma_nome}` : ""}</p>}
       <div className="form-grid">
         <Campo rotulo="Data"><input type="date" disabled={!editavel} value={v.data} onChange={(e) => set("data", e.target.value)} /></Campo>
         <Campo rotulo="Tipo"><select disabled={!editavel} value={v.tipo} onChange={(e) => { set("tipo", e.target.value); if (e.target.value === "sem_aula") set("suspende_aula", true); if (e.target.value === "aula_extra") set("suspende_aula", false); }}>
@@ -132,29 +135,105 @@ function EntradaAgenda({ v: v0, tipos, editavel, salvar, apagar, fechar }: { v: 
   );
 }
 
+const DIA_MS = 86400000;
+const isoDe = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const ICONE: Record<string, string> = { sem_aula: "⛔", aula_extra: "➕", conselho_classe: "🧑‍⚖️", reuniao_pais: "👪", avaliacao: "📝",
+  visita_tecnica: "🚌", entrega_epi: "🦺", evento: "🎉", outro: "📌" };
+
+/** Ações de todas as turmas: o que precisa de registro, o que vem pela frente e o histórico, com registro rápido do resultado. */
 function AcoesTurmas() {
+  const { pode, aviso } = useApp();
+  const editavel = pode("turmas.acompanhar") || pode("cadastros.editar");
+  const turmas = useOpcoes("turmas");
   const [tipo, setTipo] = useState("");
+  const [visao, setVisao] = useState<"registrar" | "semana" | "proximas" | "historico">("registrar");
+  const [busca, setBusca] = useState("");
+  const [edicao, setEdicao] = useState<any>(null);
   const r = useCarregar<any>(() => api.get(`/api/orientacao/acoes${tipo ? `?tipo=${tipo}` : ""}`), [tipo]);
-  const hoje = new Date().toISOString().slice(0, 10);
-  const itens = r.dados?.itens || [];
-  const proximas = itens.filter((i: any) => i.data >= hoje && i.status === "planejada");
-  const pendentes = itens.filter((i: any) => i.data < hoje && i.status === "planejada");
+  const hojeD = new Date(); const hoje = isoDe(hojeD);
+  const fimSemana = isoDe(new Date(hojeD.getTime() + (7 - ((hojeD.getDay() + 6) % 7) - 1) * DIA_MS));  // domingo desta semana
+  const q = busca.trim().toLowerCase();
+  const itens: any[] = (r.dados?.itens || []).filter((i: any) => !q || `${i.turma} ${i.turma_nome || ""} ${i.titulo} ${i.tipo_rotulo}`.toLowerCase().includes(q));
+  const grupos = {
+    registrar: itens.filter((i) => i.data < hoje && i.status === "planejada"),
+    semana: itens.filter((i) => i.data >= hoje && i.data <= fimSemana && i.status === "planejada"),
+    proximas: itens.filter((i) => i.data > fimSemana && i.status === "planejada"),
+    historico: itens.filter((i) => i.status !== "planejada").reverse(),
+  };
+  useEffect(() => {  // abre na primeira aba que tem algo
+    if (r.dados && !grupos[visao].length) { const k = (["registrar", "semana", "proximas", "historico"] as const).find((x) => grupos[x].length); if (k) setVisao(k); }
+  }, [r.dados]);
+  const salvar = async (v: any) => {
+    try {
+      if (v.id) await api.put(`/api/agenda-turma/${v.id}`, v);
+      else { if (!v.turma_id) { aviso("Escolha a turma.", "erro"); return; } await api.post(`/api/turmas/${v.turma_id}/agenda`, v); }
+      aviso("Ação salva."); setEdicao(null); r.recarregar();
+    } catch (e: any) { aviso(e.message, "erro"); }
+  };
+  const apagar = async (v: any) => {
+    if (!window.confirm(`Apagar “${v.titulo}” de ${dataBR(v.data)}?`)) return;
+    try { await api.del(`/api/agenda-turma/${v.id}`); setEdicao(null); r.recarregar(); } catch (e: any) { aviso(e.message, "erro"); }
+  };
+  const marcar = async (i: any, status: string) => {
+    if (status === "realizada" && i.tipo === "conselho_classe" && !i.encaminhamentos) { setEdicao({ ...i, status }); return; }  // conselho: pede os encaminhamentos
+    try { await api.put(`/api/agenda-turma/${i.id}`, { status }); aviso(status === "realizada" ? "Marcada como realizada." : "Ação cancelada."); r.recarregar(); }
+    catch (e: any) { aviso(e.message, "erro"); }
+  };
+  const ABAS = [
+    { id: "registrar", ic: "⚠", rot: "Para registrar", sub: "data passou e ainda está planejada", cls: "alerta" },
+    { id: "semana", ic: "📍", rot: "Esta semana", sub: `até ${dataBR(fimSemana)}`, cls: "info" },
+    { id: "proximas", ic: "🗓", rot: "Próximas", sub: "depois desta semana", cls: "" },
+    { id: "historico", ic: "✔", rot: "Histórico", sub: "realizadas e canceladas", cls: "ok" },
+  ] as const;
+  const lista = grupos[visao];
+  const porData: [string, any[]][] = [];
+  for (const i of lista) { const u = porData[porData.length - 1]; if (u && u[0] === i.data) u[1].push(i); else porData.push([i.data, [i]]); }
   return (
-    <div className="at-acoes">
-      <div className="lst-barra">
-        <button className={`chip-filtro ${!tipo ? "on" : ""}`} onClick={() => setTipo("")}>Todas</button>
-        {(r.dados?.tipos || []).map((t: any) => <button key={t.valor} className={`chip-filtro ${tipo === t.valor ? "on" : ""}`} onClick={() => setTipo(t.valor)}>{t.rotulo}</button>)}
+    <div className="ac">
+      <div className="ac-topo">
+        <div className="ac-kpis">{ABAS.map((a) => <button key={a.id} className={`ac-kpi ${a.cls} ${visao === a.id ? "on" : ""}`} onClick={() => setVisao(a.id)}>
+          <span>{a.ic} {a.rot}</span><b>{grupos[a.id].length}</b><small>{a.sub}</small></button>)}</div>
+        {editavel && <button className="btn btn-primario" onClick={() => setEdicao({ data: hoje, tipo: "conselho_classe" })}>+ Nova ação</button>}
       </div>
-      {pendentes.length > 0 && <p className="alerta-txt">⚠ {pendentes.length} ação(ões) com data passada ainda “planejada”: registre o resultado (realizada ou cancelada).</p>}
-      <div className="tabela-rolagem"><table className="tabela">
-        <thead><tr><th>Data</th><th>Turma</th><th>Tipo</th><th>Título</th><th>Situação</th><th>Encaminhamentos</th></tr></thead>
-        <tbody>{[...pendentes, ...proximas, ...itens.filter((i: any) => !pendentes.includes(i) && !proximas.includes(i))].map((i: any) => (
-          <tr key={i.id}><td>{dataBR(i.data)}{i.hora_inicio ? ` ${i.hora_inicio}` : ""}</td>
-            <td><Link to={`/turmas-acompanhamento?aba=calendario&turma=${i.turma_id}`}>{i.turma}</Link></td>
-            <td><span className={`at-ent ${COR[i.tipo]}`}>{i.tipo_rotulo}</span></td><td>{i.titulo}{i.suspende_aula && <small className="alerta-txt"> · sem aula</small>}</td>
-            <td><Badge tipo={i.status === "realizada" ? "ok" : i.status === "cancelada" ? "neutro" : i.data < hoje ? "alerta" : "info"}>{i.status_rotulo}</Badge></td>
-            <td><small>{i.encaminhamentos || "—"}</small></td></tr>))}</tbody></table></div>
-      {r.dados && !itens.length && <p className="mudo">Nenhuma ação registrada ainda. Abra o calendário de uma turma e use “+ Entrada”.</p>}
+      <div className="ac-filtros">
+        <input type="search" placeholder="🔎 Turma, título ou tipo…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar ação" />
+        <div className="ci-rapidos" role="group" aria-label="Tipo de ação">
+          <button className={`chip-filtro ${!tipo ? "on" : ""}`} onClick={() => setTipo("")}>Todos os tipos</button>
+          {(r.dados?.tipos || []).map((t: any) => <button key={t.valor} className={`chip-filtro ${tipo === t.valor ? "on" : ""}`} onClick={() => setTipo(t.valor)}>{ICONE[t.valor] || ""} {t.rotulo}</button>)}
+        </div>
+      </div>
+      {r.erro && <div className="erro-box">{r.erro}</div>}
+      {visao === "registrar" && lista.length > 0 && <p className="sub">Estas ações já passaram: diga o que aconteceu. Conselho de classe pede os encaminhamentos ao marcar como realizado.</p>}
+      {r.dados && !lista.length && <div className="ci-vazio">{visao === "registrar" ? "✔ Nada pendente: todas as ações passadas têm o resultado registrado."
+        : visao === "historico" ? "Nenhuma ação realizada ou cancelada ainda." : "Nenhuma ação planejada neste período."}
+        {editavel && visao !== "historico" && <> <button className="btn-link" onClick={() => setEdicao({ data: hoje, tipo: "conselho_classe" })}>Planejar uma ação</button></>}</div>}
+      <div className="ac-lista">{porData.map(([data, its]) => {
+        const d = new Date(`${data}T12:00:00`);
+        return <div key={data} className="ac-dia">
+          <div className={`ac-data ${data === hoje ? "hoje" : ""}`}><b>{d.getDate()}</b><span>{d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span>
+            <small>{data === hoje ? "hoje" : d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "")}</small></div>
+          <div className="ac-itens">{its.map((i) => (
+            <div key={i.id} className={`ac-item st-${i.status}`} role="button" tabIndex={0} onClick={() => setEdicao(i)}
+              onKeyDown={(e) => { if (e.key === "Enter") setEdicao(i); }}>
+              <span className={`ac-tipo ${COR[i.tipo]}`}>{ICONE[i.tipo] || "📌"} {i.tipo_rotulo}</span>
+              <div className="ac-corpo">
+                <div className="ac-titulo">{i.titulo}{i.hora_inicio && <small className="mudo"> · {i.hora_inicio}{i.hora_fim ? `–${i.hora_fim}` : ""}</small>}
+                  {i.suspende_aula && i.status !== "cancelada" && <span className="ac-semaula">sem aula</span>}</div>
+                <div className="ac-turma"><Link to={`/turmas-acompanhamento?aba=calendario&turma=${i.turma_id}`} onClick={(e) => e.stopPropagation()}>{i.turma}</Link>
+                  {i.turma_nome && <small className="mudo"> {i.turma_nome}</small>}</div>
+                {i.encaminhamentos && <div className="ac-enc">↳ {i.encaminhamentos}</div>}
+              </div>
+              <div className="ac-acoes" onClick={(e) => e.stopPropagation()}>
+                {i.status === "planejada" ? (editavel ? <>
+                  <button className="btn btn-pequeno ac-ok" onClick={() => marcar(i, "realizada")} title="Marcar como realizada">✓ Realizada</button>
+                  <button className="btn btn-pequeno" onClick={() => marcar(i, "cancelada")} title="Cancelar a ação">Cancelar</button></>
+                  : <Badge tipo="info">planejada</Badge>)
+                  : <Badge tipo={i.status === "realizada" ? "ok" : "neutro"}>{i.status_rotulo}</Badge>}
+              </div>
+            </div>))}</div>
+        </div>;
+      })}</div>
+      {edicao && <EntradaAgenda v={edicao} tipos={r.dados?.tipos || []} editavel={editavel} salvar={salvar} apagar={apagar} fechar={() => setEdicao(null)} turmas={turmas} />}
     </div>
   );
 }
