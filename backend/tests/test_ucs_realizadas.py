@@ -80,3 +80,21 @@ def test_virada_do_modulo_marca_sozinha_as_ucs_dadas(db, mundo):
     a, b = _tuc(db, t.id, m.uc_a.id), _tuc(db, t.id, m.uc_b.id)
     assert (a.situacao, a.modulo_realizado) == ("concluida", 1)
     assert b.situacao == "ofertada" and b.modulo_realizado is None
+
+
+def test_instrutor_preferido_so_da_area_e_que_da_a_uc(db, mundo):
+    from app.models import CompetenciaInstrutor
+    m = mundo
+    c = TestClient(app)
+    h = _login(c)
+    todos = c.get(f"/api/turmas/{m.t1.id}/ucs/{m.uc_a.id}/instrutores", headers=h)
+    assert todos.status_code == 200, todos.text
+    ids = {x["id"] for x in todos.json()}
+    assert ids and all(set(x) == {"id", "nome", "parcial"} for x in todos.json())  # só o nome, sem matrícula
+    # quem não marcou a UC sai da lista
+    alvo = next(iter(ids))
+    for comp in db.scalars(select(CompetenciaInstrutor).where(CompetenciaInstrutor.instrutor_id == alvo, CompetenciaInstrutor.uc_id == m.uc_a.id)):
+        db.delete(comp)
+    db.commit()
+    depois = {x["id"] for x in c.get(f"/api/turmas/{m.t1.id}/ucs/{m.uc_a.id}/instrutores", headers=h).json()}
+    assert alvo not in depois and depois == ids - {alvo}

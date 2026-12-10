@@ -105,7 +105,7 @@ function OfertasLista({ itens, umaTurma, cobradas, editar, inativar, historico, 
                     <span>{!l.data_inicio && !l.data_limite ? <span className="mudo">semestre inteiro</span>
                       : <>{l.data_inicio ? curta(l.data_inicio) : "início"} → <b>{l.data_limite ? dataBR(l.data_limite) : "fim do semestre"}</b></>}</span></div>
                   <div className="oferta-dado"><small>CH feita</small><span className={Number(l.ch_realizada) ? "" : "mudo"}>{Number(l.ch_realizada || 0).toLocaleString("pt-BR")} h</span></div>
-                  <div className="oferta-dado"><small>Instrutor</small><span className="oferta-instrutor">{l.instrutor_preferido_id ? <CelulaRef ent="instrutores" id={l.instrutor_preferido_id} /> : <span className="mudo">sem preferência</span>}</span></div>
+                  <div className="oferta-dado"><small>Instrutor</small><span className="oferta-instrutor">{l.instrutor_preferido_id ? <NomeInstrutor id={l.instrutor_preferido_id} /> : <span className="mudo">sem preferência</span>}</span></div>
                   <div className="oferta-acoes">
                     {editar && <button className="oferta-btn principal" onClick={() => editar(l)} title="Editar prazo, situação e instrutor">✎ Editar</button>}
                     <button className="oferta-btn" onClick={() => historico(l)} title="Histórico de alterações" aria-label="Histórico">↺</button>
@@ -188,6 +188,12 @@ function CobrancaTurma({ cobrar, turmaId, versao, ajustar, podeEditar }: { cobra
       </ul>
     </section>
   );
+}
+
+/** Só o nome do instrutor (o rótulo das opções traz a matrícula entre parênteses). */
+function NomeInstrutor({ id }: { id: any }) {
+  const ops = useOpcoes("instrutores");
+  return <>{String(rotuloDe(ops, id) || "").replace(/\s*\([^)]*\)\s*$/, "")}</>;
 }
 
 function CelulaRef({ ent, id }: { ent: string; id: any }) {
@@ -299,6 +305,8 @@ export function Formulario({ meta, valores, setValores }: { meta: EntMeta; valor
           <option value="">{!valores.curso_id ? "Escolha o curso primeiro" : !valores.matriz_id ? "Escolha o público / versão primeiro" : "—"}</option>
           {ops.map((o: any) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}</select></Campo>;
     }
+    if (c.nome === "instrutor_preferido_id" && meta.chave === "turma_ucs") return <InstrutorDaUC key={c.nome} c={c} turmaId={valores.turma_id}
+      ucId={valores.uc_id} v={valores.instrutor_preferido_id} set={(v) => set(c.nome, v)} />;
     return <CampoEntrada key={c.nome} c={c} v={valores[c.nome]} set={(v) => set(c.nome, v)} unidadeId={unidadeCtx}
       excluir={c.nome === "areas_ids" ? valores.area_id : undefined} />;
   };
@@ -315,6 +323,24 @@ export function Formulario({ meta, valores, setValores }: { meta: EntMeta; valor
         {avancados.filter((c) => LARGOS.has(c.tipo)).map((c) => <div key={c.nome} className="campo-largo">{render(c)}</div>)}
       </details>}
     </>
+  );
+}
+
+/** Instrutor preferido da oferta (turma × UC): só quem é da área da turma e marcou que dá a UC; mostra só o nome. */
+function InstrutorDaUC({ c, turmaId, ucId, v, set }: { c: CampoMeta; turmaId: any; ucId: any; v: any; set: (v: any) => void }) {
+  const r = useCarregar<any[]>(() => (turmaId && ucId ? api.get(`/api/turmas/${turmaId}/ucs/${ucId}/instrutores`) : Promise.resolve([])), [turmaId, ucId]);
+  const todos = useOpcoes(v && r.dados && !r.dados.some((x) => String(x.id) === String(v)) ? "instrutores" : null) as any[];
+  const atual = v && r.dados && !r.dados.some((x) => String(x.id) === String(v)) ? todos.find((x: any) => String(x.id) === String(v)) : null;
+  const lista = r.dados || [];
+  return (
+    <Campo rotulo={c.rotulo} ajuda={!turmaId || !ucId ? "Escolha a turma e a UC primeiro." : r.carregando ? "Carregando…"
+      : lista.length ? "Só instrutores da área da turma que marcaram que dão esta UC." : "Nenhum instrutor da área marcou que dá esta UC."}>
+      <select value={v || ""} disabled={!turmaId || !ucId} onChange={(e) => set(e.target.value ? Number(e.target.value) : null)}>
+        <option value="">— sem preferência</option>
+        {lista.map((x) => <option key={x.id} value={x.id}>{x.nome}{x.parcial ? " (em partes)" : ""}</option>)}
+        {atual && <option value={v}>{String(atual.rotulo || "").replace(/\s*\([^)]*\)\s*$/, "")} (atual — fora da área ou sem a UC)</option>}
+      </select>
+    </Campo>
   );
 }
 

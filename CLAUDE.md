@@ -53,6 +53,8 @@ UC transversal/técnica, substituição, solicitações, quadro 5:4...) estão e
   manual em `GET/PUT /api/turmas/{id}/ucs-realizadas` (botão "✔ UCs já realizadas" na turma e na aba Ofertas, `components/UcsRealizadas.tsx`); a aba Ofertas abre com a lista das turmas
   (`GET /api/turmas-ofertas`, `ucs_realizadas.resumo_turmas`, uma consulta) e o clique filtra as UCs da turma;
   automático na virada (`modulos.avancar` → `marcar_dadas_antes`: carga presencial toda dada no horário publicado + `ch_realizada`).
+- Instrutor preferido da oferta (turma × UC): só instrutores da área da turma que marcaram que dão a UC (sim/em partes), só o nome
+  (sem matrícula) — `GET /api/turmas/{tid}/ucs/{uc_id}/instrutores` (`planejamento.instrutores_elegiveis` + `areas.recurso_atende`), campo `InstrutorDaUC` e `NomeInstrutor` em Cadastro.tsx.
 - UC fora do prazo: modular → reposição aos sábados (exceção `reposicao`, que libera dia/turno/disponibilidade só no turno de
   sábado); não modular → `passar_proximo_semestre` (prazo vai ao fim do próximo semestre). UC com um só habilitado: habilitar
   outro ou remanejar o habilitado (`resolucoes._remanejar`, ação `passar_uc`). Vários caminhos por caso vão em `opcoes`.

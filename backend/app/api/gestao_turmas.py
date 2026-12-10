@@ -100,6 +100,26 @@ def turmas_com_ofertas(ctx: Contexto = Depends(get_contexto), db: Session = Depe
     return ucs_realizadas.resumo_turmas(db, ctx.unidades)
 
 
+@router.get("/turmas/{tid}/ucs/{uc_id}/instrutores")
+def instrutores_da_uc_na_turma(tid: int, uc_id: int, ctx: Contexto = Depends(get_contexto), db: Session = Depends(get_db)):
+    """Instrutor preferido da oferta: só quem é da área da turma e marcou que dá a UC (competência sim ou em partes),
+    no nível da turma e na unidade. UC transversal: qualquer instrutor da área. Só o nome (sem matrícula)."""
+    from app.models import UnidadeCurricular
+    from app.services.planejamento import area_da_turma, instrutores_elegiveis, nivel_da_turma
+    from app.services.areas import recurso_atende
+    ctx.exigir_algum("cadastros.ler", "turmas.acompanhar")
+    t = _turma(db, ctx, tid)
+    uc = db.get(UnidadeCurricular, uc_id)
+    if uc is None:
+        raise NaoEncontrado("UC não encontrada.")
+    area = area_da_turma(db, t)
+    lista = instrutores_elegiveis(db, uc, t.unidade_id, area_id=area, nivel=nivel_da_turma(db, t))
+    if area and getattr(uc, "categoria", "tecnica") == "transversal":
+        from app.models import Instrutor
+        lista = [x for x in lista if recurso_atende(db, db.get(Instrutor, x["id"]), area)]
+    return [{"id": x["id"], "nome": x["nome"], "parcial": x.get("nivel") == "parcial"} for x in sorted(lista, key=lambda x: x["nome"])]
+
+
 @router.get("/turmas/{tid}/ucs-realizadas")
 def ucs_realizadas_da_turma(tid: int, ctx: Contexto = Depends(get_contexto), db: Session = Depends(get_db)):
     """UCs da turma com a marca "já realizada em outro módulo" (regra UC_REALIZADA_MODULO)."""
