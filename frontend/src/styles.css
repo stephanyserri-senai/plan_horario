@@ -1699,7 +1699,8 @@ span.at-ent { display: inline-block; width: auto; }
 .ofertas-turma-cab { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; flex-wrap: wrap; }
 .ofertas-turma-cab h3 { font-size: .95rem; margin: 0; }
 .ofertas-turma-cab small { color: var(--mudo); font-size: .78rem; }
-.ofertas-turma-cab .oferta-btn { margin-left: auto; color: var(--primaria); font-weight: 600; }
+.ofertas-turma-cab .oferta-btn { color: var(--primaria); font-weight: 600; }
+.ofertas-turma-cab .oferta-btn:last-child { margin-left: auto; }
 .ofertas { list-style: none; padding: 0; margin: 0; border: 1px solid var(--borda); border-radius: 10px; overflow: hidden; background: var(--superficie); }
 .oferta { display: grid; grid-template-columns: minmax(220px, 2.4fr) 112px minmax(170px, 1.3fr) 80px minmax(130px, 1fr) auto; align-items: center; gap: 14px;
   padding: 9px 14px; border-left: 4px solid transparent; }
@@ -1733,3 +1734,20 @@ span.at-ent { display: inline-block; width: auto; }
 .ur-uc { display: flex; align-items: center; gap: 10px; flex: 1 1 320px; cursor: pointer; }
 .ur-uc input { width: 18px; height: 18px; }
 .ur-modulo { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--mudo); }
+
+/* Aba Ofertas: lista das turmas */
+.to-lista { list-style: none; padding: 0; margin: 8px 0; border: 1px solid var(--borda); border-radius: 10px; overflow: hidden; background: var(--superficie); }
+.to-item { display: flex; align-items: center; gap: 10px; padding-right: 12px; }
+.to-item + .to-item { border-top: 1px solid var(--borda); }
+.to-item:hover { background: var(--fundo); }
+.to-abrir { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(240px, 2fr) minmax(160px, 1.2fr) minmax(220px, 1.6fr) auto; align-items: center; gap: 14px;
+  background: none; border: 0; padding: 10px 14px; text-align: left; cursor: pointer; color: var(--texto); font: inherit; }
+.to-nome { display: grid; gap: 1px; min-width: 0; }
+.to-nome small { color: var(--mudo); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.to-info { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .82rem; }
+.to-chip { font-size: .72rem; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--info-bg); color: var(--info); }
+.to-ucs { display: grid; gap: 4px; font-size: .8rem; color: var(--mudo); }
+.to-ucs b { color: var(--texto); }
+.to-barra { height: 6px; border-radius: 999px; background: var(--ch-falta); overflow: hidden; }
+.to-barra span { display: block; height: 100%; background: var(--ok); }
+@media (max-width: 1000px) { .to-abrir { grid-template-columns: 1fr auto; } .to-info, .to-ucs { grid-column: 1; } }

@@ -50,7 +50,8 @@ UC transversal/técnica, substituição, solicitações, quadro 5:4...) estão e
   Ao criar um semestre, `services/modulos.avancar` passa as turmas ao próximo módulo (código sobe) até o último.
 - UC já realizada em outro módulo (regra UC_REALIZADA_MODULO): `services/ucs_realizadas.py`, `turma_uc.modulo_realizado` + situação `concluida`
   (concluída = carga cumprida em `planejamento.situacao_carga_horaria`, fora do crítico no `cronograma`; gerador/validação/riscos já ignoram);
-  manual em `GET/PUT /api/turmas/{id}/ucs-realizadas` (botão "✔ UCs já realizadas" na turma e na aba Ofertas, `components/UcsRealizadas.tsx`);
+  manual em `GET/PUT /api/turmas/{id}/ucs-realizadas` (botão "✔ UCs já realizadas" na turma e na aba Ofertas, `components/UcsRealizadas.tsx`); a aba Ofertas abre com a lista das turmas
+  (`GET /api/turmas-ofertas`, `ucs_realizadas.resumo_turmas`, uma consulta) e o clique filtra as UCs da turma;
   automático na virada (`modulos.avancar` → `marcar_dadas_antes`: carga presencial toda dada no horário publicado + `ch_realizada`).
 - UC fora do prazo: modular → reposição aos sábados (exceção `reposicao`, que libera dia/turno/disponibilidade só no turno de
   sábado); não modular → `passar_proximo_semestre` (prazo vai ao fim do próximo semestre). UC com um só habilitado: habilitar

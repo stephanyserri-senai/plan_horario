@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import EntradaInvalida, NaoEncontrado
@@ -100,3 +100,20 @@ def marcar_dadas_antes(db: Session, ctx, turma: Turma, inicio: date, modulo: int
             feitas.append(uc.codigo)
     db.flush()
     return feitas
+
+
+def resumo_turmas(db: Session, unidades=None) -> list[dict]:
+    """Aba Ofertas: as turmas com quantas UCs têm, quantas já concluídas (e quantas em outro módulo) — uma consulta só."""
+    conta = lambda cond: func.coalesce(func.sum(case((cond, 1), else_=0)), 0)  # noqa: E731
+    q = (select(Turma.id, Turma.codigo, Turma.nome, Turma.modulos, Turma.modulo_atual, Turma.data_inicio, Turma.data_fim,
+                func.count(TurmaUC.id), conta(TurmaUC.situacao == "concluida"), conta(TurmaUC.modulo_realizado.isnot(None)),
+                conta(TurmaUC.situacao == "cancelada"))
+         .outerjoin(TurmaUC, (TurmaUC.turma_id == Turma.id) & TurmaUC.ativo.is_(True))
+         .where(Turma.ativo.is_(True), Turma.simulacao_id.is_(None), Turma.situacao != "cancelada")
+         .group_by(Turma.id).order_by(Turma.codigo))
+    if unidades is not None:
+        q = q.where(Turma.unidade_id.in_(unidades))
+    return [{"id": i, "codigo": c, "nome": n, "modulos": mods, "modulo_atual": mat, "data_inicio": di.isoformat() if di else None,
+             "data_fim": df.isoformat() if df else None, "ucs": int(tot), "concluidas": int(conc), "em_outro_modulo": int(outro),
+             "canceladas": int(canc), "a_cursar": int(tot) - int(conc) - int(canc)}
+            for i, c, n, mods, mat, di, df, tot, conc, outro, canc in db.execute(q)]

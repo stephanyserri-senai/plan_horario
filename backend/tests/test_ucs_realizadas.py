@@ -51,6 +51,11 @@ def test_marcar_uc_realizada_em_outro_modulo_tira_do_planejamento(db, mundo):
     assert r.status_code == 200
     db.expire_all()
     assert _tuc(db, t.id, m.uc_a.id).situacao == "ofertada" and _tuc(db, t.id, m.uc_a.id).modulo_realizado is None
+    # lista das turmas da aba Ofertas: resumo das UCs de cada uma
+    c.put(f"/api/turmas/{t.id}/ucs-realizadas", json={"itens": [{"turma_uc_id": tuc_a.id, "realizada": True, "modulo": 1}]}, headers=h)
+    lista = {x["id"]: x for x in c.get("/api/turmas-ofertas", headers=h).json()}
+    assert lista[t.id]["ucs"] == 3 and lista[t.id]["concluidas"] == 1 and lista[t.id]["em_outro_modulo"] == 1 and lista[t.id]["a_cursar"] == 2
+    assert lista[m.t2.id]["concluidas"] == 0
     # UC de outra turma não entra
     outra = _tuc(db, m.t2.id, m.uc_a.id)
     assert c.put(f"/api/turmas/{t.id}/ucs-realizadas", json={"itens": [{"turma_uc_id": outra.id, "realizada": True}]}, headers=h).status_code == 404

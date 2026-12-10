@@ -92,6 +92,14 @@ def modo_calendario_turma(tid: int, d: dict = Body(...), ctx: Contexto = Depends
     return calendario_planilha.resumo_da_turma(db, t)
 
 
+@router.get("/turmas-ofertas")
+def turmas_com_ofertas(ctx: Contexto = Depends(get_contexto), db: Session = Depends(get_db)):
+    """Lista das turmas na aba Ofertas (turma × UC), com o resumo das UCs de cada uma."""
+    from app.services import ucs_realizadas
+    ctx.exigir_algum("cadastros.ler", "turmas.acompanhar")
+    return ucs_realizadas.resumo_turmas(db, ctx.unidades)
+
+
 @router.get("/turmas/{tid}/ucs-realizadas")
 def ucs_realizadas_da_turma(tid: int, ctx: Contexto = Depends(get_contexto), db: Session = Depends(get_db)):
     """UCs da turma com a marca "já realizada em outro módulo" (regra UC_REALIZADA_MODULO)."""

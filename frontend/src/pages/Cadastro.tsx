@@ -72,9 +72,10 @@ const SITUACAO_OFERTA: Record<string, [string, string]> = {
 
 /** Aba Ofertas (turma × UC): agrupadas por turma, uma linha compacta por UC (situação, prazo, CH, instrutor) e ações à direita;
  * as UCs cobradas no Início ficam destacadas. */
-function OfertasLista({ itens, umaTurma, cobradas, editar, inativar, historico, realizadas }: { itens: any[]; umaTurma: boolean; cobradas: Set<string>;
-  editar?: (l: any) => void; inativar?: (l: any) => void; historico: (l: any) => void; realizadas: (turmaId: number) => void }) {
-  if (!itens.length) return <div className="ci-vazio">Nenhuma oferta encontrada com estes filtros.</div>;
+function OfertasLista({ itens, umaTurma, cobradas, editar, inativar, historico, realizadas, voltar }: { itens: any[]; umaTurma: boolean; cobradas: Set<string>;
+  editar?: (l: any) => void; inativar?: (l: any) => void; historico: (l: any) => void; realizadas: (turmaId: number) => void; voltar?: () => void }) {
+  if (!itens.length) return <div className="ci-vazio">Nenhuma oferta encontrada com estes filtros.
+    {voltar && <> <button className="btn-link" onClick={voltar}>← Todas as turmas</button></>}</div>;
   const grupos: [number, any[]][] = [];
   for (const l of itens) {
     const g = grupos.find(([t]) => t === l.turma_id);
@@ -86,7 +87,8 @@ function OfertasLista({ itens, umaTurma, cobradas, editar, inativar, historico, 
       {grupos.map(([turma, ls]) => (
         <section key={turma} className="ofertas-turma">
           <div className="ofertas-turma-cab">
-            {!umaTurma && <h3><CelulaRef ent="turmas" id={turma} /></h3>}
+            {voltar && <button className="oferta-btn" onClick={voltar} title="Voltar à lista de turmas">← Todas as turmas</button>}
+            {(!umaTurma || voltar) && <h3><CelulaRef ent="turmas" id={turma} /></h3>}
             <small>{ls.length} UC(s){ls.some((l) => l.modulo_realizado) ? ` · ${ls.filter((l) => l.modulo_realizado).length} já realizada(s) em outro módulo` : ""}</small>
             <button className="oferta-btn" onClick={() => realizadas(turma)} title="Marcar as UCs que a turma já cursou em outro módulo">✔ UCs já realizadas</button>
           </div>
@@ -116,6 +118,43 @@ function OfertasLista({ itens, umaTurma, cobradas, editar, inativar, historico, 
         </section>
       ))}
     </div>
+  );
+}
+
+/** Aba Ofertas sem turma escolhida: a lista das turmas com o resumo das UCs; clicar abre as UCs da turma para editar ou marcar. */
+function TurmasOfertas({ q, abrir, realizadas, versao }: { q: string; abrir: (id: number) => void; realizadas: (t: { id: number; codigo: string }) => void; versao: any }) {
+  const r = useCarregar<any[]>(() => api.get("/api/turmas-ofertas"), [versao]);
+  const termo = q.trim().toLowerCase();
+  const itens = (r.dados || []).filter((t) => !termo || `${t.codigo} ${t.nome}`.toLowerCase().includes(termo));
+  if (r.carregando && !r.dados) return <p role="status">Carregando as turmas…</p>;
+  if (r.erro) return <div className="erro-box">{r.erro}</div>;
+  if (!itens.length) return <div className="ci-vazio">Nenhuma turma encontrada.</div>;
+  return (
+    <>
+      <p className="sub">{itens.length} turma(s). Clique numa turma para ver e editar as UCs dela, ou marque direto as UCs já realizadas em outro módulo.</p>
+      <ul className="to-lista">
+        {itens.map((t) => {
+          const pct = t.ucs ? Math.round((t.concluidas / t.ucs) * 100) : 0;
+          return (
+            <li key={t.id} className="to-item">
+              <button className="to-abrir" onClick={() => abrir(t.id)} title="Ver e editar as UCs desta turma">
+                <span className="to-nome"><b>{t.codigo}</b><small>{t.nome}</small></span>
+                <span className="to-info">
+                  {t.modulos ? <span className="to-chip">módulo {t.modulo_atual || 1} de {t.modulos}</span> : null}
+                  {t.data_inicio && <span className="mudo">{dataBR(t.data_inicio)} a {dataBR(t.data_fim)}</span>}
+                </span>
+                <span className="to-ucs">
+                  <span className="to-barra" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>
+                  <small><b>{t.a_cursar}</b> a cursar · <b>{t.concluidas}</b> concluída(s){t.em_outro_modulo ? ` (${t.em_outro_modulo} em outro módulo)` : ""} · {t.ucs} UC(s)</small>
+                </span>
+                <span className="atencao-seta" aria-hidden="true">›</span>
+              </button>
+              <button className="oferta-btn" onClick={() => realizadas({ id: t.id, codigo: t.codigo })} title="Marcar as UCs que a turma já cursou em outro módulo">✔ UCs já realizadas</button>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 
@@ -373,7 +412,7 @@ export function ListaEntidade({ ent }: { ent: string }) {
   const [ordem, setOrdem] = useState("nome");
   const [rapido, setRapido] = useState("");
   useEffect(() => { setPagina(1); setFiltros(filtrosUrl()); }, [ent, sp]);
-  const porPagina = ent === "instrutores" ? 60 : ent === "turmas" ? 100 : 25;
+  const porPagina = ent === "instrutores" ? 60 : ent === "turmas" || ent === "turma_ucs" ? 100 : 25;
   const lista = useCarregar(() => api.get(`/api/cadastros/${ent}${qs({ q, pagina, por_pagina: porPagina, ativo: meta?.inativavel ? ativo : "", ...filtros })}`),
     [ent, q, pagina, ativo, JSON.stringify(filtros), meta?.inativavel]);
   // ?id=…&editar=1 (vindo de outra aba, ex.: disponibilidade): abre a edição do registro
@@ -500,10 +539,13 @@ export function ListaEntidade({ ent }: { ent: string }) {
         {lista.dados && !lista.dados.itens.filter((l: any) => { const r = resumo.dados?.[l.id];
           return !rapido || (rapido === "alertas" ? r?.alertas?.length : rapido === "pdi" ? r?.pdi?.abertos : l.modalidade === rapido); }).length &&
           <div className="ci-vazio">{rapido === "alertas" ? "✔ Nenhum instrutor com alerta: disponibilidade, certificações, termos e PDI em dia." : "Nenhum instrutor neste filtro."}</div>}
-      </div> : ent === "turma_ucs" ? <OfertasLista itens={lista.dados?.itens || []} umaTurma={!!filtros.turma_id}
+      </div> : ent === "turma_ucs" && !filtros.turma_id && !filtros.id ? <TurmasOfertas q={q} abrir={(id) => { setFiltros({ ...filtros, turma_id: String(id) }); setPagina(1); }}
+        realizadas={(t) => setRealizadas(t)} versao={lista.dados} />
+      : ent === "turma_ucs" ? <OfertasLista itens={lista.dados?.itens || []} umaTurma={!!filtros.turma_id}
         cobradas={new Set((sp.get("cobrar") || "").split(",").map((x) => x.replace(/\D/g, "")).filter(Boolean))}
         editar={editavel ? (l) => { setErro(null); setEdicao({ ...l }); } : undefined}
-        inativar={editavel ? alternarAtivo : undefined} historico={verHistorico} realizadas={(id) => setRealizadas({ id })} />
+        inativar={editavel ? alternarAtivo : undefined} historico={verHistorico} realizadas={(id) => setRealizadas({ id })}
+        voltar={filtros.turma_id ? () => { const { turma_id: _t, ...resto } = filtros; setFiltros(resto); setPagina(1); } : undefined} />
       : <Tabela colunas={[...(ent === "instrutores" ? [{
         chave: "_ader", rotulo: "Aderência", render: (l: any) => adPor[l.id] ? <button className="btn-link sem-sublinhado" onClick={(e) => { e.stopPropagation(); setPerfil(l.id); }}>
           <Anel valor={adPor[l.id].geral} tamanho={40} /></button> : "—",
@@ -514,7 +556,7 @@ export function ListaEntidade({ ent }: { ent: string }) {
       }]} linhas={lista.dados?.itens || []} chave={(l) => idDe(meta, l)} aoClicar={ent === "instrutores" ? (l: any) => setPerfil(l.id) : undefined} />}
       {ent === "instrutores" && <PerfilInstrutor id={perfil} abaInicial={abaPerfil} fechar={() => { setPerfil(null); equipe.recarregar(); resumo.recarregar(); }}
         editar={editavel ? () => { const l = (lista.dados?.itens || []).find((x: any) => x.id === perfil); setPerfil(null); if (l) { setErro(null); setEdicao({ ...l }); } } : undefined} />}
-      {lista.dados && <Paginacao pagina={pagina} total={lista.dados.total} porPagina={porPagina} mudar={setPagina} />}
+      {lista.dados && !(ent === "turma_ucs" && !filtros.turma_id && !filtros.id) && <Paginacao pagina={pagina} total={lista.dados.total} porPagina={porPagina} mudar={setPagina} />}
       <UcsRealizadas turma={realizadas} fechar={() => setRealizadas(null)} salvou={lista.recarregar} />
       <Modal titulo={edicao?.__novo ? `Novo — ${meta.rotulo}` : `Editar — ${meta.rotulo}`} aberto={!!edicao} fechar={() => setEdicao(null)} largo>
         {edicao && <>
