@@ -284,6 +284,8 @@ def situacao_carga_horaria(db: Session, cenario_id: int | None, tuc: TurmaUC, ca
                     programada_min += m
     total_h = ch_presencial(uc)  # o que vira aula: só a carga presencial
     restante_h = max(total_h - (realizada_min + programada_min) / 60, 0)
+    if tuc.situacao == "concluida":  # já realizada (inclusive em outro módulo, UC_REALIZADA_MODULO): nada a programar
+        restante_h = 0.0
     k_mpp = ("mpp", turma.unidade_id, turma.turno_id, turma.curso_id)
     if k_mpp not in contas:
         contas[k_mpp] = minutos_por_periodo(db, turma.unidade_id, turma.turno_id, turma.curso_id)

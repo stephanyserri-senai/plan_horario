@@ -48,6 +48,10 @@ UC transversal/técnica, substituição, solicitações, quadro 5:4...) estão e
   jornada da semana: `disp_sabado` (M, V, MV ou vazio; `cadastros._gravar_sabado`; coluna "Sábado (M, V ou MV)" na planilha).
 - Turmas modulares: `turmas.modulos` (vazio = não modular) e `modulo_atual`; código `TIPO-SIGLA-MÓDULO-NÚMERO` (HTC-AIT-2-34).
   Ao criar um semestre, `services/modulos.avancar` passa as turmas ao próximo módulo (código sobe) até o último.
+- UC já realizada em outro módulo (regra UC_REALIZADA_MODULO): `services/ucs_realizadas.py`, `turma_uc.modulo_realizado` + situação `concluida`
+  (concluída = carga cumprida em `planejamento.situacao_carga_horaria`, fora do crítico no `cronograma`; gerador/validação/riscos já ignoram);
+  manual em `GET/PUT /api/turmas/{id}/ucs-realizadas` (botão "✔ UCs já realizadas" na turma e na aba Ofertas, `components/UcsRealizadas.tsx`);
+  automático na virada (`modulos.avancar` → `marcar_dadas_antes`: carga presencial toda dada no horário publicado + `ch_realizada`).
 - UC fora do prazo: modular → reposição aos sábados (exceção `reposicao`, que libera dia/turno/disponibilidade só no turno de
   sábado); não modular → `passar_proximo_semestre` (prazo vai ao fim do próximo semestre). UC com um só habilitado: habilitar
   outro ou remanejar o habilitado (`resolucoes._remanejar`, ação `passar_uc`). Vários caminhos por caso vão em `opcoes`.

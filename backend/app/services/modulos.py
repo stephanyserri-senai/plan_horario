@@ -3,7 +3,8 @@
 - Não modular (modulos vazio): HTC-ELT-12 (tipo de oferta + sigla do curso + número), como sempre.
 - Modular: HTC-ELT-2-12 = turma 12 no 2º módulo. Uma turma de 3 módulos que começa em 2026/2 vai até 2027/2:
   HTC-ELT-1-12 (2026/2) → HTC-ELT-2-12 (2027/1) → HTC-ELT-3-12 (2027/2).
-- Virada: ao criar o semestre seguinte, as turmas modulares cujo módulo terminou avançam (código, módulo e período).
+- Virada: ao criar o semestre seguinte, as turmas modulares cujo módulo terminou avançam (código, módulo e período), e as
+  UCs já dadas por inteiro ficam marcadas como realizadas no módulo que terminou (`ucs_realizadas`, não são programadas de novo).
 """
 from __future__ import annotations
 
@@ -71,10 +72,12 @@ def avancar(db: Session, ctx, inicio: date, fim: date | None, unidade_id: int | 
             _m, numero = separar_modulo(resto)
             t.codigo = codigo(sigla, numero, tipo, novo)
         t.modulo_atual = novo
+        from app.services import ucs_realizadas  # o que já foi dado no módulo que terminou não é programado de novo
+        dadas = ucs_realizadas.marcar_dadas_antes(db, ctx, t, inicio, atual)
         if fim and fim > t.data_fim:
             t.data_fim = fim
         db.flush()
         auditoria.registrar(db, ctx, "turma.avancar_modulo", "turmas", t.id, antes=antes,
                             depois={"codigo": t.codigo, "modulo_atual": novo, "data_fim": t.data_fim.isoformat()})
-        feitas.append({"turma_id": t.id, "de": antes["codigo"], "para": t.codigo, "modulo": novo})
+        feitas.append({"turma_id": t.id, "de": antes["codigo"], "para": t.codigo, "modulo": novo, "ucs_realizadas": dadas})
     return feitas

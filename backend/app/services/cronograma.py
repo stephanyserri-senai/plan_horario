@@ -85,7 +85,7 @@ def cronograma(db: Session, cenario_id: int, unidade_id: int | None = None, area
             "id": f"u:{tuc.id}", "tipo": "uc", "pai": f"t:{turma.id}", "turma_id": turma.id, "uc_id": uc.id, "codigo": uc.codigo, "nome": uc.nome,
             "inicio": _iso(inicio), "fim": _iso(fim), "ultima_aula": _iso(ultima), "limite": _iso(limite),
             "total_h": info["total_h"], "realizada_h": info["realizada_h"], "programada_h": info["programada_h"], "restante_h": restante,
-            "sem_horario": sem_horario, "folga_dias": folga, "atrasado": fim > limite, "critico": fim > limite or folga <= limiar_folga,
+            "sem_horario": sem_horario, "folga_dias": folga, "atrasado": tuc.situacao != "concluida" and fim > limite, "critico": tuc.situacao != "concluida" and (fim > limite or folga <= limiar_folga),
             "caminho_critico": False, "instrutores": sorted(instrutores.get(tuc.id, [])), "depende_de": [],
             "turma_codigo": turma.codigo, "curso_nome": curso.nome,
             "_area": area, "_curso": curso, "_turma": turma,

@@ -1939,5 +1939,11 @@ UPDATE turmas t SET calendario_modo = 'proprio' FROM calendarios c
 
 UPDATE alembic_version SET version_num='0030' WHERE alembic_version.version_num = '0029';
 
+-- Running upgrade 0030 -> 0031
+
+ALTER TABLE turma_uc ADD COLUMN modulo_realizado SMALLINT;
+
+UPDATE alembic_version SET version_num='0031' WHERE alembic_version.version_num = '0030';
+
 COMMIT;
 

@@ -1696,8 +1696,10 @@ span.at-ent { display: inline-block; width: auto; }
 .filtros-ofertas { display: grid; grid-template-columns: minmax(180px, 1fr) auto minmax(220px, 1.6fr) minmax(200px, 1.4fr) auto auto; align-items: center; }
 .filtros-ofertas select, .filtros-ofertas input { min-width: 0; width: 100%; }
 .ofertas-grupos { display: grid; gap: 16px; margin: 10px 0; }
-.ofertas-turma-cab { display: flex; align-items: baseline; gap: 10px; font-size: .95rem; margin: 0 0 6px; }
-.ofertas-turma-cab small { color: var(--mudo); font-weight: 400; font-size: .78rem; }
+.ofertas-turma-cab { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; flex-wrap: wrap; }
+.ofertas-turma-cab h3 { font-size: .95rem; margin: 0; }
+.ofertas-turma-cab small { color: var(--mudo); font-size: .78rem; }
+.ofertas-turma-cab .oferta-btn { margin-left: auto; color: var(--primaria); font-weight: 600; }
 .ofertas { list-style: none; padding: 0; margin: 0; border: 1px solid var(--borda); border-radius: 10px; overflow: hidden; background: var(--superficie); }
 .oferta { display: grid; grid-template-columns: minmax(220px, 2.4fr) 112px minmax(170px, 1.3fr) 80px minmax(130px, 1fr) auto; align-items: center; gap: 14px;
   padding: 9px 14px; border-left: 4px solid transparent; }
@@ -1720,3 +1722,14 @@ span.at-ent { display: inline-block; width: auto; }
 .oferta-btn:hover { border-color: var(--primaria); color: var(--primaria); }
 .oferta-btn.principal { color: var(--primaria); font-weight: 600; }
 @media (max-width: 1100px) { .filtros-ofertas { grid-template-columns: 1fr 1fr; } .oferta { grid-template-columns: 1fr auto; } .oferta-acoes { grid-column: 1 / -1; justify-self: start; } }
+
+/* UCs já realizadas em outro módulo */
+.ur-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.ur-atalhos { display: flex; gap: 12px; }
+.ur-lista { list-style: none; padding: 0; margin: 0 0 12px; border: 1px solid var(--borda); border-radius: 10px; max-height: 52vh; overflow: auto; }
+.ur-lista li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 12px; }
+.ur-lista li + li { border-top: 1px solid var(--borda); }
+.ur-lista li.marcada { background: var(--ok-bg); }
+.ur-uc { display: flex; align-items: center; gap: 10px; flex: 1 1 320px; cursor: pointer; }
+.ur-uc input { width: 18px; height: 18px; }
+.ur-modulo { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--mudo); }

@@ -230,7 +230,7 @@ ROTULOS = {
     "regras_operacionais": "Regras operacionais", "descricao": "Descrição", "hora_inicio": "Início", "hora_fim": "Fim", "dia_semana": "Dia da semana",
     "dias_semana": "Dias da semana", "dias_letivos": "Dias letivos", "dias_possiveis": "Dias possíveis", "excepcional": "Horário excepcional",
     "data_inicio": "Data de início", "data_fim": "Data de término", "data_limite": "Data-limite", "carga_horaria_total": "Carga horária total (h)",
-    "ch_teorica": "CH teórica (h)", "ch_pratica": "CH prática (h)", "ch_semanal_desejada": "CH semanal desejada (h)", "ch_realizada": "CH já realizada (h)",
+    "ch_teorica": "CH teórica (h)", "ch_pratica": "CH prática (h)", "ch_semanal_desejada": "CH semanal desejada (h)", "ch_realizada": "CH já realizada (h)", "modulo_realizado": "Já realizada no módulo",
     "duracao_bloco_periodos": "Períodos por encontro", "encontros_semanais": "Encontros semanais", "sequencia": "Sequência", "competencias": "Competências",
     "certificacao_exigida": "Certificação exigida", "capacidade_min": "Capacidade mínima", "capacidade_max": "Capacidade máxima",
     "divide_grupos": "Divide em grupos", "aulas_consecutivas": "Aulas consecutivas", "restricoes_pedagogicas": "Restrições pedagógicas",

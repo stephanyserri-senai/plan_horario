@@ -11,6 +11,7 @@ import { ControleEpis, PreviaEpis } from "../components/Epis";
 import { Anel, CartaoInstrutor, PerfilInstrutor } from "../components/PerfilInstrutor";
 import QuadroDisponibilidade from "../components/QuadroDisponibilidade";
 import TurmasCartoes from "../components/TurmasCartoes";
+import UcsRealizadas from "../components/UcsRealizadas";
 
 export type CampoMeta = { nome: string; tipo: string; obrigatorio: boolean; somente_leitura: boolean; rotulo: string; ref?: string; opcoes?: any[]; pessoal?: boolean;
   secao?: "principal" | "avancado" | "auto"; ajuda?: string };
@@ -71,8 +72,8 @@ const SITUACAO_OFERTA: Record<string, [string, string]> = {
 
 /** Aba Ofertas (turma × UC): agrupadas por turma, uma linha compacta por UC (situação, prazo, CH, instrutor) e ações à direita;
  * as UCs cobradas no Início ficam destacadas. */
-function OfertasLista({ itens, umaTurma, cobradas, editar, inativar, historico }: { itens: any[]; umaTurma: boolean; cobradas: Set<string>;
-  editar?: (l: any) => void; inativar?: (l: any) => void; historico: (l: any) => void }) {
+function OfertasLista({ itens, umaTurma, cobradas, editar, inativar, historico, realizadas }: { itens: any[]; umaTurma: boolean; cobradas: Set<string>;
+  editar?: (l: any) => void; inativar?: (l: any) => void; historico: (l: any) => void; realizadas: (turmaId: number) => void }) {
   if (!itens.length) return <div className="ci-vazio">Nenhuma oferta encontrada com estes filtros.</div>;
   const grupos: [number, any[]][] = [];
   for (const l of itens) {
@@ -84,7 +85,11 @@ function OfertasLista({ itens, umaTurma, cobradas, editar, inativar, historico }
     <div className="ofertas-grupos">
       {grupos.map(([turma, ls]) => (
         <section key={turma} className="ofertas-turma">
-          {!umaTurma && <h3 className="ofertas-turma-cab"><CelulaRef ent="turmas" id={turma} /><small>{ls.length} UC(s)</small></h3>}
+          <div className="ofertas-turma-cab">
+            {!umaTurma && <h3><CelulaRef ent="turmas" id={turma} /></h3>}
+            <small>{ls.length} UC(s){ls.some((l) => l.modulo_realizado) ? ` · ${ls.filter((l) => l.modulo_realizado).length} já realizada(s) em outro módulo` : ""}</small>
+            <button className="oferta-btn" onClick={() => realizadas(turma)} title="Marcar as UCs que a turma já cursou em outro módulo">✔ UCs já realizadas</button>
+          </div>
           <ul className="ofertas">
             {ls.map((l) => {
               const [rot, tom] = SITUACAO_OFERTA[l.situacao] || [l.situacao, "neutro"];
@@ -92,7 +97,8 @@ function OfertasLista({ itens, umaTurma, cobradas, editar, inativar, historico }
               return (
                 <li key={l.id} className={`oferta ${cobrada ? "cobrada" : ""} ${l.ativo === false ? "inativa" : ""}`}>
                   <div className="oferta-uc"><CelulaRef ent="ucs" id={l.uc_id} />{cobrada && <span className="oferta-cobrada">cobrada no Início</span>}</div>
-                  <span className={`oferta-sit sit-${tom}`}>{rot}</span>
+                  <span className={`oferta-sit sit-${tom}`} title={l.modulo_realizado ? "Já realizada em outro módulo: não é programada de novo" : undefined}>
+                    {rot}{l.modulo_realizado ? ` · ${l.modulo_realizado}º mód.` : ""}</span>
                   <div className="oferta-dado" title="Período da UC na turma (vazio = o semestre)"><small>Prazo</small>
                     <span>{!l.data_inicio && !l.data_limite ? <span className="mudo">semestre inteiro</span>
                       : <>{l.data_inicio ? curta(l.data_inicio) : "início"} → <b>{l.data_limite ? dataBR(l.data_limite) : "fim do semestre"}</b></>}</span></div>
@@ -356,6 +362,7 @@ export function ListaEntidade({ ent }: { ent: string }) {
   const [erro, setErro] = useState<any>(null);
   const [historico, setHistorico] = useState<any[] | null>(null);
   const [duplicar, setDuplicar] = useState<any | null>(null);
+  const [realizadas, setRealizadas] = useState<{ id: number; codigo?: string } | null>(null);
   const [acesso, setAcesso] = useState<any | null>(null);
   const [perfil, setPerfil] = useState<number | null>(() => Number(new URLSearchParams(location.search).get("perfil")) || null);
   const abaPerfil = new URLSearchParams(location.search).get("perfil_aba") || undefined;
@@ -432,6 +439,8 @@ export function ListaEntidade({ ent }: { ent: string }) {
               ? <Badge tipo="ok">portal ✓</Badge>
               : pode("usuarios.gerenciar") && <button className="btn-link" onClick={() => setAcesso({ id: l.id, nome: l.nome, email: l.email || "", senha: "" })}>Acesso ao portal</button>)}
             {ent === "instrutores" && l.atualizado_pelo_instrutor_em && <Badge tipo="info">atualizado pelo instrutor em {new Date(l.atualizado_pelo_instrutor_em).toLocaleDateString("pt-BR")}</Badge>}
+            {ent === "turmas" && <button className="btn-link" onClick={() => setRealizadas({ id: l.id, codigo: l.codigo })}
+              title="Marcar as UCs que a turma já cursou em outro módulo (não serão programadas de novo)">✔ UCs já realizadas</button>}
             {editavel && ent === "turmas" && <button className="btn-link" onClick={() => setDuplicar({ id: l.id, codigo: `${l.codigo}-COPIA`, nome: `${l.nome} (cópia)` })}>Duplicar</button>}
             {editavel && ent === "matrizes" && <button className="btn-link" onClick={async () => {
               const v = prompt("Identificação da nova versão da matriz:");
@@ -494,7 +503,7 @@ export function ListaEntidade({ ent }: { ent: string }) {
       </div> : ent === "turma_ucs" ? <OfertasLista itens={lista.dados?.itens || []} umaTurma={!!filtros.turma_id}
         cobradas={new Set((sp.get("cobrar") || "").split(",").map((x) => x.replace(/\D/g, "")).filter(Boolean))}
         editar={editavel ? (l) => { setErro(null); setEdicao({ ...l }); } : undefined}
-        inativar={editavel ? alternarAtivo : undefined} historico={verHistorico} />
+        inativar={editavel ? alternarAtivo : undefined} historico={verHistorico} realizadas={(id) => setRealizadas({ id })} />
       : <Tabela colunas={[...(ent === "instrutores" ? [{
         chave: "_ader", rotulo: "Aderência", render: (l: any) => adPor[l.id] ? <button className="btn-link sem-sublinhado" onClick={(e) => { e.stopPropagation(); setPerfil(l.id); }}>
           <Anel valor={adPor[l.id].geral} tamanho={40} /></button> : "—",
@@ -506,6 +515,7 @@ export function ListaEntidade({ ent }: { ent: string }) {
       {ent === "instrutores" && <PerfilInstrutor id={perfil} abaInicial={abaPerfil} fechar={() => { setPerfil(null); equipe.recarregar(); resumo.recarregar(); }}
         editar={editavel ? () => { const l = (lista.dados?.itens || []).find((x: any) => x.id === perfil); setPerfil(null); if (l) { setErro(null); setEdicao({ ...l }); } } : undefined} />}
       {lista.dados && <Paginacao pagina={pagina} total={lista.dados.total} porPagina={porPagina} mudar={setPagina} />}
+      <UcsRealizadas turma={realizadas} fechar={() => setRealizadas(null)} salvou={lista.recarregar} />
       <Modal titulo={edicao?.__novo ? `Novo — ${meta.rotulo}` : `Editar — ${meta.rotulo}`} aberto={!!edicao} fechar={() => setEdicao(null)} largo>
         {edicao && <>
           <Formulario meta={meta} valores={edicao} setValores={setEdicao} />

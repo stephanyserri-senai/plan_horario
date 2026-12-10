@@ -181,3 +181,9 @@ echo "Gerado backend/sql/atualizacao_0029.sql"
   ALEMBIC_DATABASE_URL="postgresql+psycopg://usuario:senha@host/banco" python -m alembic upgrade 0029:0030 --sql
 } > sql/atualizacao_0030.sql
 echo "Gerado backend/sql/atualizacao_0030.sql"
+{
+  echo "-- Atualização 0030 -> 0031: UC já realizada em outro módulo da turma (turma_uc.modulo_realizado). Só acrescenta a coluna."
+  echo "-- Cole no SQL Editor do Supabase e clique em Run."
+  ALEMBIC_DATABASE_URL="postgresql+psycopg://usuario:senha@host/banco" python -m alembic upgrade 0030:0031 --sql
+} > sql/atualizacao_0031.sql
+echo "Gerado backend/sql/atualizacao_0031.sql"

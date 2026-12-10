@@ -18,6 +18,7 @@ from sqlalchemy import (
     Index,
     Integer,
     Numeric,
+    SmallInteger,
     String,
     Text,
     Time,
@@ -417,6 +418,7 @@ class TurmaUC(TimestampMixin, Base):
     data_inicio: Mapped[date | None] = mapped_column(Date)
     data_limite: Mapped[date | None] = mapped_column(Date)
     ch_realizada: Mapped[float] = mapped_column(Numeric(7, 2), default=0)
+    modulo_realizado: Mapped[int | None] = mapped_column(SmallInteger)  # já dada neste módulo (situação concluida): não programar de novo
     instrutor_preferido_id: Mapped[int | None] = mapped_column(ForeignKey("instrutores.id"))
     ativo: Mapped[bool] = mapped_column(Boolean, default=True)
 

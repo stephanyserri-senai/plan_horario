@@ -92,6 +92,24 @@ def modo_calendario_turma(tid: int, d: dict = Body(...), ctx: Contexto = Depends
     return calendario_planilha.resumo_da_turma(db, t)
 
 
+@router.get("/turmas/{tid}/ucs-realizadas")
+def ucs_realizadas_da_turma(tid: int, ctx: Contexto = Depends(get_contexto), db: Session = Depends(get_db)):
+    """UCs da turma com a marca "já realizada em outro módulo" (regra UC_REALIZADA_MODULO)."""
+    from app.services import ucs_realizadas
+    ctx.exigir_algum("cadastros.ler", "turmas.acompanhar")
+    return ucs_realizadas.listar(db, _turma(db, ctx, tid))
+
+
+@router.put("/turmas/{tid}/ucs-realizadas")
+def marcar_ucs_realizadas(tid: int, d: dict = Body(...), ctx: Contexto = Depends(get_contexto), db: Session = Depends(get_db)):
+    """{"itens": [{"turma_uc_id", "realizada": bool, "modulo"?}]}: realizada = concluída no módulo, não é programada de novo."""
+    from app.services import ucs_realizadas
+    ctx.exigir("cadastros.editar")
+    r = ucs_realizadas.marcar(db, ctx, _turma(db, ctx, tid), d.get("itens") or [])
+    db.commit()
+    return r
+
+
 @router.post("/calendarios/importar")
 async def importar_calendario(arquivo: UploadFile = File(...), unidade_id: int | None = Form(None), periodo: str | None = Form(None),
                               turma_id: int | None = Form(None), confirmar: bool = Form(False), nome: str | None = Form(None),

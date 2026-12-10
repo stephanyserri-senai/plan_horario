@@ -318,6 +318,12 @@ def catalogo() -> list[dict]:
           "(HTC-AIT-2-34 = turma 34 no 2º módulo); não modular: código no padrão de sempre (HTC-AIT-34). Um módulo por semestre: "
           "ao criar o semestre seguinte, a turma passa ao próximo módulo (código, módulo e fim), até o último — 3 módulos a partir de 2026/2 vão até 2027/2.",
           ["cadastro de turmas", "novo semestre"])
+    regra("UC_REALIZADA_MODULO", "Turmas", "obrigatoria", "UC já realizada em outro módulo não é programada de novo",
+          "Turma que começou antes ou está num módulo adiantado já cursou parte da matriz. Em cada turma (Turmas → Ofertas, "
+          "botão \"UCs já realizadas\") marcam-se essas UCs e o módulo em que foram dadas: a oferta fica concluída, a carga conta "
+          "como cumprida e o gerador, a validação, os riscos e o Início deixam de cobrá-la. Na virada do semestre, quando a turma "
+          "passa ao próximo módulo, as UCs dadas por inteiro no módulo que terminou são marcadas sozinhas. Desmarcar devolve a UC ao planejamento.",
+          ["cadastro de turmas", "novo semestre", "gerador", "validação", "riscos"])
     regra("UC_FORA_DO_PRAZO", "Turmas", "obrigatoria", "UC que não termina no prazo",
           "Turma modular: o módulo precisa fechar no semestre, então a sugestão é reposição aos sábados (turno de sábado, com o instrutor da UC "
           "ou um habilitado), por exceção registrada e pela validação central. Turma não modular: as aulas que faltam passam para o próximo "
